@@ -53,10 +53,8 @@ public partial class VcPackageInfo : ObservableObject
 
     public bool IsX64 => Architecture == PackageArch.X64;
     public string ArchTag => IsX64 ? "x64" : "x86";
-    public string ArchDisplay => IsX64 ? "64-bit (x64)" : "32-bit (x86)";
 
     public bool IsMissingInstall => !IsSystemInstalled;
-    public bool CanUninstall => IsSystemInstalled;
 
     public List<string> UninstallCommands { get; set; } = [];
     public List<string> InstalledGuids { get; set; } = [];
