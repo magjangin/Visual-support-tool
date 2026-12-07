@@ -260,7 +260,10 @@ public partial class MainViewModel : ViewModelBase
             IsAdvisorWarning = rec.Level == "Warning";
             IsAdvisorSuccess = rec.Level == "Success";
         }
-        catch { }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[UpdateAdvisor] {ex.Message}");
+        }
     }
 
     [RelayCommand]
@@ -412,40 +415,46 @@ public partial class MainViewModel : ViewModelBase
         IsBusy = true;
         int completed = 0;
 
-        foreach (var pkg in targets)
+        try
         {
-            pkg.IsProcessing = true;
-            pkg.StatusMessage = "대기 중...";
-        }
+            foreach (var pkg in targets)
+            {
+                pkg.IsProcessing = true;
+                pkg.StatusMessage = "대기 중...";
+            }
 
-        foreach (var pkg in targets)
+            foreach (var pkg in targets)
+            {
+                pkg.StatusMessage = "다운로드 중...";
+                StatusText = $"[{completed + 1}/{targets.Count}] {pkg.ShortTitle} {pkg.ArchTag} 다운로드 중...";
+
+                try
+                {
+                    var progress = new Progress<double>(p => pkg.DownloadProgress = p);
+                    var saved = await _downloader.DownloadPackageAsync(pkg, DownloadPath, progress);
+                    pkg.LocalFilePath = saved;
+                    pkg.IsLocalFileFound = true;
+                    pkg.StatusMessage = "다운로드 완료";
+                }
+                catch (Exception ex)
+                {
+                    pkg.StatusMessage = $"다운로드 실패: {ex.Message}";
+                }
+                finally
+                {
+                    pkg.IsProcessing = false;
+                    completed++;
+                    OverallProgress = (double)completed / targets.Count * 100.0;
+                }
+            }
+
+            UpdateCounts();
+            StatusText = $"총 {targets.Count}개 중 {completed}개 다운로드 완료되었습니다.";
+        }
+        finally
         {
-            pkg.StatusMessage = "다운로드 중...";
-            StatusText = $"[{completed + 1}/{targets.Count}] {pkg.ShortTitle} {pkg.ArchTag} 다운로드 중...";
-
-            try
-            {
-                var progress = new Progress<double>(p => pkg.DownloadProgress = p);
-                var saved = await _downloader.DownloadPackageAsync(pkg, DownloadPath, progress);
-                pkg.LocalFilePath = saved;
-                pkg.IsLocalFileFound = true;
-                pkg.StatusMessage = "다운로드 완료";
-            }
-            catch (Exception ex)
-            {
-                pkg.StatusMessage = $"다운로드 실패: {ex.Message}";
-            }
-            finally
-            {
-                pkg.IsProcessing = false;
-                completed++;
-                OverallProgress = (double)completed / targets.Count * 100.0;
-            }
+            IsBusy = false;
         }
-
-        UpdateCounts();
-        IsBusy = false;
-        StatusText = $"총 {targets.Count}개 중 {completed}개 다운로드 완료되었습니다.";
     }
 
     [RelayCommand]
@@ -499,40 +508,56 @@ public partial class MainViewModel : ViewModelBase
         IsBusy = true;
         int index = 0;
 
-        foreach (var pkg in targets)
+        try
         {
-            index++;
-            StatusText = $"[{index}/{targets.Count}] {pkg.ShortTitle} {pkg.ArchTag} 준비 및 설치 중...";
-            pkg.IsProcessing = true;
-
-            if (!pkg.IsLocalFileFound)
+            foreach (var pkg in targets)
             {
-                pkg.StatusMessage = "자동 다운로드 중...";
+                index++;
+                StatusText = $"[{index}/{targets.Count}] {pkg.ShortTitle} {pkg.ArchTag} 준비 및 설치 중...";
+                pkg.IsProcessing = true;
+
+                if (!pkg.IsLocalFileFound)
+                {
+                    pkg.StatusMessage = "자동 다운로드 중...";
+                    try
+                    {
+                        var saved = await _downloader.DownloadPackageAsync(pkg, DownloadPath);
+                        pkg.LocalFilePath = saved;
+                        pkg.IsLocalFileFound = true;
+                    }
+                    catch (Exception ex)
+                    {
+                        pkg.StatusMessage = $"다운로드 실패: {ex.Message}";
+                        pkg.IsProcessing = false;
+                        continue;
+                    }
+                }
+
                 try
                 {
-                    var saved = await _downloader.DownloadPackageAsync(pkg, DownloadPath);
-                    pkg.LocalFilePath = saved;
-                    pkg.IsLocalFileFound = true;
+                    pkg.StatusMessage = "설치 중...";
+                    var result = await _installer.InstallAsync(pkg);
+                    pkg.StatusMessage = result.Message;
                 }
                 catch (Exception ex)
                 {
-                    pkg.StatusMessage = $"다운로드 실패: {ex.Message}";
+                    pkg.StatusMessage = $"설치 실패: {ex.Message}";
+                }
+                finally
+                {
                     pkg.IsProcessing = false;
-                    continue;
+                    OverallProgress = (double)index / targets.Count * 100.0;
                 }
             }
 
-            pkg.StatusMessage = "설치 중...";
-            var result = await _installer.InstallAsync(pkg);
-            pkg.StatusMessage = result.Message;
-            pkg.IsProcessing = false;
-            OverallProgress = (double)index / targets.Count * 100.0;
+            _registryChecker.UpdatePackageInstalledStatus(Packages);
+            UpdateCounts();
+            StatusText = "미설치 패키지 일괄 설치 작업이 완료되었습니다.";
         }
-
-        _registryChecker.UpdatePackageInstalledStatus(Packages);
-        UpdateCounts();
-        IsBusy = false;
-        StatusText = "미설치 패키지 일괄 설치 작업이 완료되었습니다.";
+        finally
+        {
+            IsBusy = false;
+        }
     }
 
     [RelayCommand]
@@ -625,33 +650,39 @@ public partial class MainViewModel : ViewModelBase
         IsBusy = true;
         int completed = 0;
 
-        foreach (var pkg in targets)
+        try
         {
-            completed++;
-            StatusText = $"[{completed}/{targets.Count}] {pkg.ShortTitle} {pkg.ArchTag} 제거 중...";
-            pkg.IsProcessing = true;
-            pkg.StatusMessage = "제거 중...";
+            foreach (var pkg in targets)
+            {
+                completed++;
+                StatusText = $"[{completed}/{targets.Count}] {pkg.ShortTitle} {pkg.ArchTag} 제거 중...";
+                pkg.IsProcessing = true;
+                pkg.StatusMessage = "제거 중...";
 
-            try
-            {
-                var result = await _uninstaller.UninstallAsync(pkg);
-                pkg.StatusMessage = result.Message;
+                try
+                {
+                    var result = await _uninstaller.UninstallAsync(pkg);
+                    pkg.StatusMessage = result.Message;
+                }
+                catch (Exception ex)
+                {
+                    pkg.StatusMessage = $"제거 실패: {ex.Message}";
+                }
+                finally
+                {
+                    pkg.IsProcessing = false;
+                    OverallProgress = (double)completed / targets.Count * 100.0;
+                }
             }
-            catch (Exception ex)
-            {
-                pkg.StatusMessage = $"제거 실패: {ex.Message}";
-            }
-            finally
-            {
-                pkg.IsProcessing = false;
-                OverallProgress = (double)completed / targets.Count * 100.0;
-            }
+
+            _registryChecker.UpdatePackageInstalledStatus(Packages);
+            UpdateCounts();
+            StatusText = $"선택한 {targets.Count}개 패키지 제거 작업이 완료되었습니다.";
         }
-
-        _registryChecker.UpdatePackageInstalledStatus(Packages);
-        UpdateCounts();
-        IsBusy = false;
-        StatusText = $"선택한 {targets.Count}개 패키지 제거 작업이 완료되었습니다.";
+        finally
+        {
+            IsBusy = false;
+        }
     }
 
     [RelayCommand]
@@ -661,7 +692,7 @@ public partial class MainViewModel : ViewModelBase
         {
             if (Directory.Exists(DownloadPath))
             {
-                Process.Start(new ProcessStartInfo
+                using var _ = Process.Start(new ProcessStartInfo
                 {
                     FileName = DownloadPath,
                     UseShellExecute = true
@@ -670,7 +701,7 @@ public partial class MainViewModel : ViewModelBase
             return;
         }
 
-        Process.Start(new ProcessStartInfo
+        using var proc = Process.Start(new ProcessStartInfo
         {
             FileName = "explorer.exe",
             Arguments = $"/select,\"{package.LocalFilePath}\"",
@@ -683,7 +714,7 @@ public partial class MainViewModel : ViewModelBase
     {
         if (Directory.Exists(SteamPath))
         {
-            Process.Start(new ProcessStartInfo
+            using var _ = Process.Start(new ProcessStartInfo
             {
                 FileName = SteamPath,
                 UseShellExecute = true
@@ -696,7 +727,7 @@ public partial class MainViewModel : ViewModelBase
     {
         if (Directory.Exists(DownloadPath))
         {
-            Process.Start(new ProcessStartInfo
+            using var _ = Process.Start(new ProcessStartInfo
             {
                 FileName = DownloadPath,
                 UseShellExecute = true
