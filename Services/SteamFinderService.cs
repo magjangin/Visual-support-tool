@@ -6,8 +6,13 @@ using Microsoft.Win32;
 
 namespace VisualSupportTool.Services;
 
-public class SteamFinderService
+public partial class SteamFinderService
 {
+    [GeneratedRegex(@"20\d{2}")]
+    private static partial Regex YearRegex();
+
+    [GeneratedRegex(@"""path""\s+""([^""]+)""", RegexOptions.IgnoreCase)]
+    private static partial Regex VdfPathRegex();
     private static readonly string[] KnownDefaultPaths =
     [
         @"H:\steam",
@@ -133,19 +138,18 @@ public class SteamFinderService
 
             try
             {
-                var files = Directory.GetFiles(folder, "*.exe", SearchOption.AllDirectories);
-                foreach (var file in files)
+                foreach (var file in Directory.EnumerateFiles(folder, "*.exe", SearchOption.AllDirectories))
                 {
                     var fileName = Path.GetFileName(file);
                     var parentDirName = Path.GetFileName(Path.GetDirectoryName(file) ?? string.Empty);
 
                     // 연도 감지
-                    var yearMatch = Regex.Match(parentDirName, @"20\d{2}");
+                    var yearMatch = YearRegex().Match(parentDirName);
                     var year = yearMatch.Success ? yearMatch.Value : null;
 
                     if (string.IsNullOrEmpty(year))
                     {
-                        var fileYearMatch = Regex.Match(fileName, @"20\d{2}");
+                        var fileYearMatch = YearRegex().Match(fileName);
                         if (fileYearMatch.Success) year = fileYearMatch.Value;
                     }
 
@@ -177,11 +181,9 @@ public class SteamFinderService
         var result = new List<string>();
         try
         {
-            var lines = File.ReadAllLines(vdfPath);
-            var regex = new Regex(@"""path""\s+""([^""]+)""", RegexOptions.IgnoreCase);
-            foreach (var line in lines)
+            foreach (var line in File.ReadLines(vdfPath))
             {
-                var match = regex.Match(line);
+                var match = VdfPathRegex().Match(line);
                 if (match.Success)
                 {
                     var raw = match.Groups[1].Value.Replace(@"\\", @"\");
