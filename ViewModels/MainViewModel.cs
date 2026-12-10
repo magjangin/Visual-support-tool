@@ -281,36 +281,46 @@ public partial class MainViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    public void ScanAll()
+    public async Task ScanAllAsync()
     {
+        if (IsBusy) return;
+
         IsBusy = true;
         StatusText = "Steam 및 로컬 파일 탐색 및 레지스트리 상태 확인 중...";
 
         try
         {
-            // 1. 레지스트리 설치 상태 확인
-            _registryChecker.UpdatePackageInstalledStatus(Packages);
+            var steamPath = SteamPath;
+            var downloadPath = DownloadPath;
 
-            // 2. Steam Redist 폴더 스캔
-            var redistDirs = _steamFinder.FindCommonRedistPaths(SteamPath);
-            DetectedSteamLocations = redistDirs.Count > 0 ? string.Join(", ", redistDirs) : "감지된 Steam vcredist 경로 없음";
-
-            var foundFiles = _steamFinder.ScanVcRedistFiles(redistDirs);
-
-            // 3. 로컬 다운로드 폴더도 스캔
-            if (Directory.Exists(DownloadPath))
+            var (installedList, redistDirs, foundFiles) = await Task.Run(() =>
             {
-                var downloadedMap = _steamFinder.ScanVcRedistFiles([DownloadPath]);
-                foreach (var kvp in downloadedMap)
+                var installed = _registryChecker.GetInstalledVcList();
+                var dirs = _steamFinder.FindCommonRedistPaths(steamPath);
+                var files = _steamFinder.ScanVcRedistFiles(dirs);
+
+                if (Directory.Exists(downloadPath))
                 {
-                    if (!foundFiles.ContainsKey(kvp.Key))
+                    var downloadedMap = _steamFinder.ScanVcRedistFiles([downloadPath]);
+                    foreach (var kvp in downloadedMap)
                     {
-                        foundFiles[kvp.Key] = kvp.Value;
+                        if (!files.ContainsKey(kvp.Key))
+                        {
+                            files[kvp.Key] = kvp.Value;
+                        }
                     }
                 }
-            }
 
-            // 4. 각 패키지에 매핑
+                return (installed, dirs, files);
+            });
+
+            // 1. 레지스트리 설치 상태 반영 (UI 스레드)
+            _registryChecker.UpdatePackageInstalledStatus(Packages, installedList);
+
+            // 2. Steam Redist 경로 표시
+            DetectedSteamLocations = redistDirs.Count > 0 ? string.Join(", ", redistDirs) : "감지된 Steam vcredist 경로 없음";
+
+            // 3. 각 패키지에 매핑
             foreach (var pkg in Packages)
             {
                 string? matchedFile = null;
@@ -527,6 +537,7 @@ public partial class MainViewModel : ViewModelBase
 
         using var cts = BeginOperation();
         int completed = 0;
+        int succeeded = 0;
 
         try
         {
@@ -549,6 +560,7 @@ public partial class MainViewModel : ViewModelBase
                     pkg.LocalFilePath = saved;
                     pkg.IsLocalFileFound = true;
                     pkg.StatusMessage = "다운로드 완료";
+                    succeeded++;
                 }
                 catch (OperationCanceledException)
                 {
@@ -568,7 +580,7 @@ public partial class MainViewModel : ViewModelBase
             }
 
             UpdateCounts();
-            StatusText = $"총 {targets.Count}개 중 {completed}개 다운로드 완료되었습니다.";
+            StatusText = $"총 {targets.Count}개 중 {succeeded}개 다운로드 완료되었습니다.";
         }
         catch (OperationCanceledException)
         {
@@ -893,25 +905,13 @@ public partial class MainViewModel : ViewModelBase
     [RelayCommand]
     public void OpenFileLocation(VcPackageInfo? package)
     {
-        if (package == null || string.IsNullOrEmpty(package.LocalFilePath) || !File.Exists(package.LocalFilePath))
+        if (package != null && !string.IsNullOrEmpty(package.LocalFilePath) && File.Exists(package.LocalFilePath))
         {
-            if (Directory.Exists(DownloadPath))
-            {
-                using var _ = Process.Start(new ProcessStartInfo
-                {
-                    FileName = DownloadPath,
-                    UseShellExecute = true
-                });
-            }
+            TryStartShell("explorer.exe", $"/select,\"{package.LocalFilePath}\"");
             return;
         }
 
-        using var proc = Process.Start(new ProcessStartInfo
-        {
-            FileName = "explorer.exe",
-            Arguments = $"/select,\"{package.LocalFilePath}\"",
-            UseShellExecute = true
-        });
+        OpenDownloadFolder();
     }
 
     [RelayCommand]
@@ -919,29 +919,58 @@ public partial class MainViewModel : ViewModelBase
     {
         if (Directory.Exists(SteamPath))
         {
-            using var _ = Process.Start(new ProcessStartInfo
-            {
-                FileName = SteamPath,
-                UseShellExecute = true
-            });
+            TryStartShell(SteamPath);
+            return;
         }
+
+        var detected = _steamFinder.FindCommonRedistPaths(SteamPath).FirstOrDefault(Directory.Exists);
+        if (!string.IsNullOrEmpty(detected))
+        {
+            TryStartShell(detected);
+            return;
+        }
+
+        StatusText = "열 수 있는 Steam vcredist 폴더를 찾지 못했습니다.";
     }
 
     [RelayCommand]
     public void OpenDownloadFolder()
     {
-        if (Directory.Exists(DownloadPath))
+        try
         {
-            using var _ = Process.Start(new ProcessStartInfo
+            Directory.CreateDirectory(DownloadPath);
+            TryStartShell(DownloadPath);
+        }
+        catch (Exception ex)
+        {
+            StatusText = $"다운로드 폴더를 열 수 없습니다: {ex.Message}";
+        }
+    }
+
+    private void TryStartShell(string fileName, string? arguments = null)
+    {
+        try
+        {
+            var startInfo = new ProcessStartInfo
             {
-                FileName = DownloadPath,
+                FileName = fileName,
                 UseShellExecute = true
-            });
+            };
+            if (!string.IsNullOrEmpty(arguments))
+            {
+                startInfo.Arguments = arguments;
+            }
+
+            using var _ = Process.Start(startInfo);
+        }
+        catch (Exception ex)
+        {
+            StatusText = $"폴더 열기 실패: {ex.Message}";
         }
     }
 
     private void InitialScan()
     {
-        ScanAll();
+        _ = ScanAllAsync();
     }
 }
