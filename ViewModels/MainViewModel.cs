@@ -23,6 +23,7 @@ public partial class MainViewModel : ViewModelBase
     private readonly SystemAdvisorService _systemAdvisor = new();
     private readonly PeDependencyScannerService _peScanner = new();
     private CancellationTokenSource? _operationCts;
+    private SystemAdvisorService.SystemInfoResult? _cachedSystemInfo;
 
     [ObservableProperty]
     private string _steamPath = @"H:\steam\steamapps\common\Steamworks Shared\_CommonRedist\vcredist";
@@ -240,10 +241,20 @@ public partial class MainViewModel : ViewModelBase
 
     private void UpdateCounts()
     {
-        TotalCount = Packages.Count;
-        InstalledCount = Packages.Count(p => p.IsSystemInstalled);
-        MissingCount = Packages.Count(p => !p.IsSystemInstalled);
-        ReadyFilesCount = Packages.Count(p => p.IsLocalFileFound);
+        int total = Packages.Count;
+        int installed = 0;
+        int ready = 0;
+
+        foreach (var p in Packages)
+        {
+            if (p.IsSystemInstalled) installed++;
+            if (p.IsLocalFileFound) ready++;
+        }
+
+        TotalCount = total;
+        InstalledCount = installed;
+        MissingCount = total - installed;
+        ReadyFilesCount = ready;
         HasMissingInstalls = MissingCount > 0;
         UpdateAdvisor();
     }
@@ -252,10 +263,10 @@ public partial class MainViewModel : ViewModelBase
     {
         try
         {
-            var sysInfo = _systemAdvisor.GetSystemInfo();
-            OsDescription = sysInfo.FullOsSummary;
+            _cachedSystemInfo ??= _systemAdvisor.GetSystemInfo();
+            OsDescription = _cachedSystemInfo.FullOsSummary;
 
-            var rec = _systemAdvisor.GenerateRecommendation(sysInfo, Packages.ToList());
+            var rec = _systemAdvisor.GenerateRecommendation(_cachedSystemInfo, Packages);
             AdvisorTitle = rec.Title;
             AdvisorMessage = rec.MainMessage;
             AdvisorActionHint = rec.ActionHint;

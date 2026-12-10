@@ -73,9 +73,22 @@ public class SystemAdvisorService
         SystemInfoResult sysInfo,
         IReadOnlyList<VcPackageInfo> packages)
     {
-        var missingPackages = packages.Where(p => !p.IsSystemInstalled).ToList();
-        var missingCount = missingPackages.Count;
-        var totalCount = packages.Count;
+        var missingNames = new List<string>();
+        bool allLocalReady = true;
+
+        foreach (var p in packages)
+        {
+            if (!p.IsSystemInstalled)
+            {
+                missingNames.Add($"{p.Year} {p.ArchTag}");
+            }
+            if (!p.IsLocalFileFound)
+            {
+                allLocalReady = false;
+            }
+        }
+
+        var missingCount = missingNames.Count;
 
         // 1. 모든 패키지가 설치되어 있는 경우
         if (missingCount == 0)
@@ -89,9 +102,9 @@ public class SystemAdvisorService
         }
 
         // 2. 미설치 패키지가 있는 경우
-        var missingNames = string.Join(", ", missingPackages.Select(p => $"{p.Year} {p.ArchTag}"));
+        var missingNamesSummary = string.Join(", ", missingNames);
 
-        string steamHint = packages.All(p => p.IsLocalFileFound)
+        string steamHint = allLocalReady
             ? "Steam _CommonRedist에 모든 설치 파일이 보관되어 있어 다운로드 없이 즉시 오프라인 고속 설치가 가능합니다."
             : "일부 파일은 마이크로소프트 공식 서버에서 자동 다운로드 후 순차 설치됩니다.";
 
@@ -103,7 +116,7 @@ public class SystemAdvisorService
         return new RecommendationResult(
             Level: "Warning",
             Title: $"⚠️ 권장 조치: {missingCount}개의 Visual C++ 런타임 누락 감지",
-            MainMessage: $"{bitReason}\n누락된 버전: [{missingNames}] - 방치 시 'MSVCR100.dll', 'MSVCP140.dll' 등의 런타임 누락 에러가 발생할 수 있습니다.",
+            MainMessage: $"{bitReason}\n누락된 버전: [{missingNamesSummary}] - 방치 시 'MSVCR100.dll', 'MSVCP140.dll' 등의 런타임 누락 에러가 발생할 수 있습니다.",
             ActionHint: $"👉 상단의 [⚡ 미설치 패키지 원클릭 설치] 버튼을 누르는 것을 적극 권장합니다. ({steamHint})"
         );
     }
