@@ -87,14 +87,19 @@ public class RegistryCheckerService
                     ? "설치됨"
                     : bestMatch.DisplayVersion;
 
+                var seenCommands = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                var seenGuids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
                 foreach (var m in matches)
                 {
-                    if (!string.IsNullOrWhiteSpace(m.QuietUninstallString))
-                        pkg.UninstallCommands.Add(m.QuietUninstallString);
-                    else if (!string.IsNullOrWhiteSpace(m.UninstallString))
-                        pkg.UninstallCommands.Add(m.UninstallString);
+                    var cmd = !string.IsNullOrWhiteSpace(m.QuietUninstallString)
+                        ? m.QuietUninstallString
+                        : m.UninstallString;
 
-                    if (m.KeyName.StartsWith('{') && m.KeyName.EndsWith('}'))
+                    if (!string.IsNullOrWhiteSpace(cmd) && seenCommands.Add(cmd))
+                        pkg.UninstallCommands.Add(cmd);
+
+                    if (m.KeyName.StartsWith('{') && m.KeyName.EndsWith('}') && seenGuids.Add(m.KeyName))
                     {
                         pkg.InstalledGuids.Add(m.KeyName);
                     }
