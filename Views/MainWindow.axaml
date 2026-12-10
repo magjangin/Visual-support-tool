@@ -10,6 +10,7 @@
         Width="1120" Height="820"
         MinWidth="980" MinHeight="640"
         WindowStartupLocation="CenterScreen"
+        DragDrop.AllowDrop="True"
         Icon="/Assets/avalonia-logo.ico"
         Title="Visual C++ Runtime Helper (Steam &amp; MS Official)">
 
@@ -126,6 +127,22 @@
                                 <TextBlock Text="새로고침" />
                             </StackPanel>
                         </Button>
+
+                        <Button Click="PickPeFile_Click" IsEnabled="{Binding !IsBusy}" Padding="10,8"
+                                ToolTip.Tip="게임 .exe 또는 플러그인 .dll을 선택하거나 창에 끌어다 놓아 필요 런타임을 진단합니다">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <TextBlock Text="🔎" />
+                                <TextBlock Text="DLL/EXE 검사" />
+                            </StackPanel>
+                        </Button>
+
+                        <Button Command="{Binding CancelOperationCommand}" IsVisible="{Binding IsBusy}"
+                                Background="#8E1919" Foreground="White" FontWeight="SemiBold" Padding="10,8">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <TextBlock Text="⏹" />
+                                <TextBlock Text="취소" />
+                            </StackPanel>
+                        </Button>
                     </StackPanel>
 
                     <!-- 우측: 위치 열기 버튼들 -->
@@ -177,7 +194,7 @@
         <!-- 3. 테이블 헤더 컬럼 (고정 너비로 겹침 완전 방지) -->
         <Border Grid.Row="2" Background="{DynamicResource LayerOnAcrylicAccentFillColorDefaultBrush}" 
                 Padding="20,8" Margin="0,6,0,0" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" BorderThickness="0,1,0,1">
-            <Grid ColumnDefinitions="40, 180, 80, 150, 220, *, 240">
+            <Grid ColumnDefinitions="40, 180, 80, 150, 210, *, 270">
                 <TextBlock Grid.Column="0" Text="선택" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" />
                 <TextBlock Grid.Column="1" Text="버전" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" />
                 <TextBlock Grid.Column="2" Text="비트" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" />
@@ -194,7 +211,7 @@
                 <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="m:VcPackageInfo">
                         <Border Classes="package-row">
-                            <Grid ColumnDefinitions="40, 180, 80, 150, 220, *, 240" VerticalAlignment="Center">
+                            <Grid ColumnDefinitions="40, 180, 80, 150, 210, *, 270" VerticalAlignment="Center">
                                 <!-- Col 0: 선택 체크박스 -->
                                 <CheckBox Grid.Column="0" IsChecked="{Binding IsSelected}" VerticalAlignment="Center" />
 
@@ -259,12 +276,12 @@
                                             ToolTip.Tip="사일런트 무인 설치 실행 (관리자 권한)"
                                             IsEnabled="{Binding !$parent[Window].((vm:MainViewModel)DataContext).IsBusy}" />
 
-                                    <!-- 이미 설치된 경우: 재설치 버튼 -->
-                                    <Button Content="재설치"
+                                    <!-- 이미 설치된 경우: 복구 버튼 -->
+                                    <Button Content="🔧 복구"
                                             IsVisible="{Binding IsSystemInstalled}"
-                                            Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).InstallSingleCommand}" 
+                                            Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).RepairSingleCommand}"
                                             CommandParameter="{Binding}"
-                                            ToolTip.Tip="패키지 다시 설치 실행"
+                                            ToolTip.Tip="손상된 런타임을 무인 복구(/repair) 실행"
                                             IsEnabled="{Binding !$parent[Window].((vm:MainViewModel)DataContext).IsBusy}" />
 
                                     <!-- 이미 설치된 경우: 빨간색 제거 버튼 -->
