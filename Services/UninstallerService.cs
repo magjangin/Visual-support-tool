@@ -2,16 +2,20 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Text.RegularExpressions;
+using System.Threading;
 using System.Threading.Tasks;
 using VisualSupportTool.Models;
 
 namespace VisualSupportTool.Services;
 
-public class UninstallerService
+public partial class UninstallerService
 {
     public record UninstallResult(bool Success, string Message);
 
-    public async Task<UninstallResult> UninstallAsync(VcPackageInfo package)
+    [GeneratedRegex(@"^""?([^""]+\.exe)""?\s*(.*)$", RegexOptions.IgnoreCase)]
+    private static partial Regex ExeCommandRegex();
+
+    public async Task<UninstallResult> UninstallAsync(VcPackageInfo package, CancellationToken cancellationToken = default)
     {
         try
         {
@@ -22,10 +26,14 @@ public class UninstallerService
             {
                 if (package.Year.Contains("2015") || package.Year.Contains("2022") || package.Year == "2013" || package.Year == "2012")
                 {
-                    var exitCode = await RunProcessAsync(package.LocalFilePath, "/uninstall /quiet /norestart");
+                    var exitCode = await RunProcessAsync(package.LocalFilePath, "/uninstall /quiet /norestart", cancellationToken);
                     if (exitCode == 0 || exitCode == 3010 || exitCode == 1605)
                     {
                         return new UninstallResult(true, "제거 완료 (번들 언인스톨러)");
+                    }
+                    if (exitCode == 1602)
+                    {
+                        return new UninstallResult(false, "사용자에 의해 제거가 취소되었습니다.");
                     }
                 }
             }
@@ -36,14 +44,18 @@ public class UninstallerService
                 if (string.IsNullOrWhiteSpace(cmd)) continue;
 
                 // exe 경로 추출 (따옴표 고려)
-                var match = Regex.Match(cmd, @"^""?([^""]+\.exe)""?\s*(.*)$", RegexOptions.IgnoreCase);
+                var match = ExeCommandRegex().Match(cmd);
                 if (match.Success)
                 {
                     var exePath = match.Groups[1].Value;
                     if (File.Exists(exePath))
                     {
                         var args = "/uninstall /quiet /norestart";
-                        await RunProcessAsync(exePath, args);
+                        var exitCode = await RunProcessAsync(exePath, args, cancellationToken);
+                        if (exitCode == 1602)
+                        {
+                            return new UninstallResult(false, "사용자에 의해 제거가 취소되었습니다.");
+                        }
                         executedAny = true;
                     }
                 }
@@ -54,7 +66,11 @@ public class UninstallerService
             {
                 foreach (var guid in package.InstalledGuids)
                 {
-                    await RunProcessAsync("msiexec.exe", $"/X{guid} /qn /norestart");
+                    var exitCode = await RunProcessAsync("msiexec.exe", $"/X{guid} /qn /norestart", cancellationToken);
+                    if (exitCode == 1602)
+                    {
+                        return new UninstallResult(false, "사용자에 의해 제거가 취소되었습니다.");
+                    }
                     executedAny = true;
                 }
             }
@@ -66,6 +82,10 @@ public class UninstallerService
 
             return new UninstallResult(true, "제거 완료");
         }
+        catch (OperationCanceledException)
+        {
+            return new UninstallResult(false, "제거 대기 작업이 취소되었습니다.");
+        }
         catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223)
         {
             return new UninstallResult(false, "UAC 관리자 권한 승인이 거부되었습니다.");
@@ -76,7 +96,7 @@ public class UninstallerService
         }
     }
 
-    private static async Task<int> RunProcessAsync(string fileName, string arguments)
+    private static async Task<int> RunProcessAsync(string fileName, string arguments, CancellationToken cancellationToken)
     {
         var startInfo = new ProcessStartInfo
         {
@@ -89,7 +109,7 @@ public class UninstallerService
         using var process = Process.Start(startInfo);
         if (process == null) return -1;
 
-        await process.WaitForExitAsync();
+        await process.WaitForExitAsync(cancellationToken);
         return process.ExitCode;
     }
 }
