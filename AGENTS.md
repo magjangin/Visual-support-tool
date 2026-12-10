@@ -5,7 +5,7 @@
 
 ## 0. 프로젝트 개요
 
-- **무엇인가:** Visual C++ 런타임 헬퍼(Avalonia, net8.0-windows). 설치된 VC++ 재배포 패키지를 레지스트리로 점검하고 다운로드·설치·제거, 스팀 게임 탐색까지 지원.
+- **무엇인가:** Visual C++ 런타임 헬퍼(Avalonia 12.2.1, `net8.0-windows`, 현재 버전 `0.1.4`). 설치된 VC++ 재배포 패키지를 레지스트리로 점검하고 PE(`.exe`/`.dll`) 의존성 진단, 서명 검증 다운로드, 설치/복구/제거, 스팀 게임 탐색까지 지원.
 - **종류:** 게임 모드가 아닌 앱/도구
 - **최근 수정일(파일 기준):** 2026-11-05
 - **git 원격:** `H:\local-repos\Visual`
@@ -39,13 +39,14 @@
 
 - **주요 소스 파일(큰 순):**
   - `ViewModels\MainViewModel.cs`
+  - `Services\PeDependencyScannerService.cs`
   - `Services\SteamFinderService.cs`
   - `Services\RegistryCheckerService.cs`
   - `Services\SystemAdvisorService.cs`
   - `Services\UninstallerService.cs`
   - `Services\InstallerService.cs`
-  - `Models\VcPackageInfo.cs`
   - `Services\DownloaderService.cs`
+  - `Models\VcPackageInfo.cs`
   - `ViewLocator.cs`
   - `Program.cs`
   - `App.axaml.cs`

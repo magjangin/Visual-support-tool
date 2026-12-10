@@ -55,6 +55,7 @@ public class DownloaderService
             {
                 var buffer = new byte[81920];
                 long totalRead = 0;
+                double lastReported = -1.0;
                 int bytesRead;
 
                 while ((bytesRead = await contentStream.ReadAsync(buffer, cancellationToken)) > 0)
@@ -65,7 +66,11 @@ public class DownloaderService
                     if (totalBytes > 0)
                     {
                         var percentage = (double)totalRead / totalBytes * 100.0;
-                        progress?.Report(percentage);
+                        if (percentage - lastReported >= 1.0 || totalRead == totalBytes)
+                        {
+                            lastReported = percentage;
+                            progress?.Report(percentage);
+                        }
                     }
                 }
             }
