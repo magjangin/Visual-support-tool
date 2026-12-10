@@ -70,7 +70,11 @@ public class RegistryCheckerService
     public void UpdatePackageInstalledStatus(IEnumerable<Models.VcPackageInfo> packages)
     {
         var installedList = GetInstalledVcList();
+        UpdatePackageInstalledStatus(packages, installedList);
+    }
 
+    public void UpdatePackageInstalledStatus(IEnumerable<Models.VcPackageInfo> packages, List<InstalledVcEntry> installedList)
+    {
         foreach (var pkg in packages)
         {
             var matches = FindMatchingInstalls(pkg, installedList);
