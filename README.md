@@ -2,7 +2,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/.NET-8.0-512BD4?style=for-the-badge&logo=dotnet&logoColor=white" alt=".NET 8.0" />
-  <img src="https://img.shields.io/badge/Avalonia-12.1.3-8B5CF6?style=for-the-badge&logo=avalonia&logoColor=white" alt="Avalonia UI" />
+  <img src="https://img.shields.io/badge/Avalonia-12.2.1-8B5CF6?style=for-the-badge&logo=avalonia&logoColor=white" alt="Avalonia UI" />
   <img src="https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011-0078D6?style=for-the-badge&logo=windows&logoColor=white" alt="Windows" />
   <img src="https://img.shields.io/badge/License-MIT-green?style=for-the-badge" alt="License" />
 </p>
@@ -61,7 +61,7 @@
 ## 🛠️ 기술 스택 및 아키텍처
 
 * **Language & Framework:** C# (.NET 8.0 LTS Windows)
-* **UI Framework:** [Avalonia UI 12.1.3](https://avaloniaui.net/) (Fluent Theme)
+* **UI Framework:** [Avalonia UI 12.2.1](https://avaloniaui.net/) (Fluent Theme)
 * **Architecture Pattern:** MVVM (CommunityToolkit.Mvvm)
 * **Services:**
   * `SteamFinderService`: Steam 설치 경로 및 VDF 라이브러리 파싱 & vcredist 파일 검색
