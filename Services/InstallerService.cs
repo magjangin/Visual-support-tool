@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace VisualSupportTool.Services;
@@ -9,11 +10,29 @@ public class InstallerService
 {
     public record InstallResult(bool Success, int ExitCode, string Message);
 
-    public async Task<InstallResult> InstallAsync(Models.VcPackageInfo package)
+    public Task<InstallResult> InstallAsync(Models.VcPackageInfo package, CancellationToken cancellationToken = default)
+        => RunInstallerAsync(package, package.SilentArgs, "설치", cancellationToken);
+
+    public Task<InstallResult> RepairAsync(Models.VcPackageInfo package, CancellationToken cancellationToken = default)
+    {
+        string repairArgs = package.Year switch
+        {
+            "2015-2022" or "2013" or "2012" => "/repair /quiet /norestart",
+            "2010" => "/repair /q /norestart",
+            _ => package.SilentArgs
+        };
+        return RunInstallerAsync(package, repairArgs, "복구", cancellationToken);
+    }
+
+    private async Task<InstallResult> RunInstallerAsync(
+        Models.VcPackageInfo package,
+        string arguments,
+        string actionLabel,
+        CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(package.LocalFilePath) || !File.Exists(package.LocalFilePath))
         {
-            return new InstallResult(false, -1, "설치할 로컬 파일이 없습니다. 먼저 다운로드하거나 파일을 확인해주세요.");
+            return new InstallResult(false, -1, $"{actionLabel}할 로컬 파일이 없습니다. 먼저 다운로드하거나 파일을 확인해주세요.");
         }
 
         try
@@ -21,7 +40,7 @@ public class InstallerService
             var startInfo = new ProcessStartInfo
             {
                 FileName = package.LocalFilePath,
-                Arguments = package.SilentArgs,
+                Arguments = arguments,
                 UseShellExecute = true,
                 Verb = "runas" // UAC 관리자 권한 요청
             };
@@ -32,7 +51,7 @@ public class InstallerService
                 return new InstallResult(false, -1, "프로세스를 시작할 수 없습니다.");
             }
 
-            await process.WaitForExitAsync();
+            await process.WaitForExitAsync(cancellationToken);
 
             int exitCode = process.ExitCode;
 
@@ -43,11 +62,11 @@ public class InstallerService
             // 5100: 컴퓨터가 운영 체제 요구 사항을 충족하지 않음 또는 이미 설치됨
             if (exitCode == 0)
             {
-                return new InstallResult(true, exitCode, "설치 완료 (성공)");
+                return new InstallResult(true, exitCode, $"{actionLabel} 완료 (성공)");
             }
             else if (exitCode == 3010)
             {
-                return new InstallResult(true, exitCode, "설치 완료 (시스템 재부팅 필요)");
+                return new InstallResult(true, exitCode, $"{actionLabel} 완료 (시스템 재부팅 필요)");
             }
             else if (exitCode == 1638)
             {
@@ -55,12 +74,16 @@ public class InstallerService
             }
             else if (exitCode == 1602)
             {
-                return new InstallResult(false, exitCode, "사용자에 의해 설치가 취소되었습니다.");
+                return new InstallResult(false, exitCode, $"사용자에 의해 {actionLabel}이(가) 취소되었습니다.");
             }
             else
             {
-                return new InstallResult(false, exitCode, $"설치 종료 코드: {exitCode}");
+                return new InstallResult(false, exitCode, $"{actionLabel} 종료 코드: {exitCode}");
             }
+        }
+        catch (OperationCanceledException)
+        {
+            return new InstallResult(false, -1, $"{actionLabel} 대기 작업이 취소되었습니다.");
         }
         catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223)
         {

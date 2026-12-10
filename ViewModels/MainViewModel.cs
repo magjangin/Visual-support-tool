@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
@@ -20,6 +21,8 @@ public partial class MainViewModel : ViewModelBase
     private readonly InstallerService _installer = new();
     private readonly UninstallerService _uninstaller = new();
     private readonly SystemAdvisorService _systemAdvisor = new();
+    private readonly PeDependencyScannerService _peScanner = new();
+    private CancellationTokenSource? _operationCts;
 
     [ObservableProperty]
     private string _steamPath = @"H:\steam\steamapps\common\Steamworks Shared\_CommonRedist\vcredist";
@@ -369,11 +372,105 @@ public partial class MainViewModel : ViewModelBase
     }
 
     [RelayCommand]
+    public void CancelOperation()
+    {
+        try
+        {
+            _operationCts?.Cancel();
+            StatusText = "작업 취소를 요청했습니다...";
+        }
+        catch (ObjectDisposedException)
+        {
+        }
+    }
+
+    public void AnalyzePeFile(string filePath)
+    {
+        try
+        {
+            var result = _peScanner.ScanFile(filePath);
+            var fileName = Path.GetFileName(filePath);
+            var archText = result.Is64Bit ? "64-bit (x64)" : "32-bit (x86)";
+
+            var requiredKeySet = new HashSet<string>(result.RequiredVcKeys, StringComparer.OrdinalIgnoreCase);
+            var requiredPackages = Packages
+                .Where(p => requiredKeySet.Contains(p.Key))
+                .ToList();
+
+            foreach (var p in Packages)
+            {
+                p.IsSelected = requiredPackages.Contains(p);
+            }
+
+            var missingRequired = requiredPackages.Where(p => !p.IsSystemInstalled).ToList();
+
+            AdvisorTitle = $"🔎 PE 의존성 진단: {fileName} [{archText}]";
+
+            if (requiredPackages.Count == 0 && result.ExtraRuntimeHints.Count == 0)
+            {
+                AdvisorMessage = $"Import Table에서 {result.ImportedDlls.Count}개 DLL을 확인했으나 별도의 VC++/DirectX 런타임 종속성이 감지되지 않았습니다.";
+                AdvisorActionHint = "정적 링크되었거나 순수 .NET/시스템 DLL만 사용하는 바이너리일 수 있습니다.";
+                IsAdvisorWarning = false;
+                IsAdvisorSuccess = true;
+            }
+            else
+            {
+                var vcSummary = requiredPackages.Count > 0
+                    ? string.Join(", ", requiredPackages.Select(p => $"{p.ShortTitle} {p.ArchTag} ({(p.IsSystemInstalled ? "설치됨" : "미설치")})"))
+                    : "감지된 VC++ 런타임 없음";
+
+                var extraSummary = result.ExtraRuntimeHints.Count > 0
+                    ? $"\n추가 감지: {string.Join(", ", result.ExtraRuntimeHints)}"
+                    : string.Empty;
+
+                AdvisorMessage = $"필요 VC++ 런타임: {vcSummary}{extraSummary}";
+
+                if (missingRequired.Count > 0)
+                {
+                    AdvisorActionHint = $"⚠️ 누락된 {missingRequired.Count}개 런타임이 선택되었습니다. 상단 [미설치 패키지 원클릭 설치]를 누르세요.";
+                    IsAdvisorWarning = true;
+                    IsAdvisorSuccess = false;
+                }
+                else
+                {
+                    AdvisorActionHint = "✅ 이 파일이 요구하는 VC++ 런타임은 현재 PC에 모두 설치되어 있습니다. (손상 의심 시 행의 [복구] 사용)";
+                    IsAdvisorWarning = false;
+                    IsAdvisorSuccess = true;
+                }
+            }
+
+            StatusText = $"PE 진단 완료: {fileName} ({archText}) — VC++ {requiredPackages.Count}개, 누락 {missingRequired.Count}개";
+        }
+        catch (Exception ex)
+        {
+            StatusText = $"PE 파일 진단 실패: {ex.Message}";
+        }
+    }
+
+    private CancellationTokenSource BeginOperation()
+    {
+        var cts = new CancellationTokenSource();
+        _operationCts = cts;
+        IsBusy = true;
+        return cts;
+    }
+
+    private void EndOperation(CancellationTokenSource cts)
+    {
+        if (ReferenceEquals(_operationCts, cts))
+        {
+            _operationCts = null;
+        }
+        cts.Dispose();
+        IsBusy = false;
+    }
+
+    [RelayCommand]
     public async Task DownloadSingleAsync(VcPackageInfo package)
     {
         if (package == null || IsBusy) return;
 
-        IsBusy = true;
+        using var cts = BeginOperation();
         package.IsProcessing = true;
         package.StatusMessage = "다운로드 중...";
         StatusText = $"{package.ShortTitle} {package.ArchTag} 다운로드 중...";
@@ -381,12 +478,17 @@ public partial class MainViewModel : ViewModelBase
         try
         {
             var progress = new Progress<double>(p => package.DownloadProgress = p);
-            var savedPath = await _downloader.DownloadPackageAsync(package, DownloadPath, progress, CancellationToken.None);
+            var savedPath = await _downloader.DownloadPackageAsync(package, DownloadPath, progress, cts.Token);
             package.LocalFilePath = savedPath;
             package.IsLocalFileFound = true;
             package.StatusMessage = "다운로드 완료";
             StatusText = $"{package.ShortTitle} {package.ArchTag} 다운로드 완료";
             UpdateCounts();
+        }
+        catch (OperationCanceledException)
+        {
+            package.StatusMessage = "다운로드 취소됨";
+            StatusText = "다운로드가 취소되었습니다.";
         }
         catch (Exception ex)
         {
@@ -396,7 +498,7 @@ public partial class MainViewModel : ViewModelBase
         finally
         {
             package.IsProcessing = false;
-            IsBusy = false;
+            EndOperation(cts);
         }
     }
 
@@ -412,7 +514,7 @@ public partial class MainViewModel : ViewModelBase
             return;
         }
 
-        IsBusy = true;
+        using var cts = BeginOperation();
         int completed = 0;
 
         try
@@ -425,16 +527,22 @@ public partial class MainViewModel : ViewModelBase
 
             foreach (var pkg in targets)
             {
+                cts.Token.ThrowIfCancellationRequested();
                 pkg.StatusMessage = "다운로드 중...";
                 StatusText = $"[{completed + 1}/{targets.Count}] {pkg.ShortTitle} {pkg.ArchTag} 다운로드 중...";
 
                 try
                 {
                     var progress = new Progress<double>(p => pkg.DownloadProgress = p);
-                    var saved = await _downloader.DownloadPackageAsync(pkg, DownloadPath, progress);
+                    var saved = await _downloader.DownloadPackageAsync(pkg, DownloadPath, progress, cts.Token);
                     pkg.LocalFilePath = saved;
                     pkg.IsLocalFileFound = true;
                     pkg.StatusMessage = "다운로드 완료";
+                }
+                catch (OperationCanceledException)
+                {
+                    pkg.StatusMessage = "취소됨";
+                    throw;
                 }
                 catch (Exception ex)
                 {
@@ -451,9 +559,19 @@ public partial class MainViewModel : ViewModelBase
             UpdateCounts();
             StatusText = $"총 {targets.Count}개 중 {completed}개 다운로드 완료되었습니다.";
         }
+        catch (OperationCanceledException)
+        {
+            foreach (var pkg in targets.Where(p => p.IsProcessing))
+            {
+                pkg.IsProcessing = false;
+                pkg.StatusMessage = "취소됨";
+            }
+            UpdateCounts();
+            StatusText = $"다운로드가 취소되었습니다. ({completed}/{targets.Count})";
+        }
         finally
         {
-            IsBusy = false;
+            EndOperation(cts);
         }
     }
 
@@ -468,14 +586,14 @@ public partial class MainViewModel : ViewModelBase
             if (!package.IsLocalFileFound) return;
         }
 
-        IsBusy = true;
+        using var cts = BeginOperation();
         package.IsProcessing = true;
         package.StatusMessage = "설치 실행 중...";
         StatusText = $"{package.ShortTitle} {package.ArchTag} 설치 중...";
 
         try
         {
-            var result = await _installer.InstallAsync(package);
+            var result = await _installer.InstallAsync(package, cts.Token);
             package.StatusMessage = result.Message;
             StatusText = $"{package.ShortTitle} {package.ArchTag}: {result.Message}";
             _registryChecker.UpdatePackageInstalledStatus([package]);
@@ -489,7 +607,43 @@ public partial class MainViewModel : ViewModelBase
         finally
         {
             package.IsProcessing = false;
-            IsBusy = false;
+            EndOperation(cts);
+        }
+    }
+
+    [RelayCommand]
+    public async Task RepairSingleAsync(VcPackageInfo package)
+    {
+        if (package == null || IsBusy) return;
+
+        if (!package.IsLocalFileFound)
+        {
+            await DownloadSingleAsync(package);
+            if (!package.IsLocalFileFound) return;
+        }
+
+        using var cts = BeginOperation();
+        package.IsProcessing = true;
+        package.StatusMessage = "복구 실행 중...";
+        StatusText = $"{package.ShortTitle} {package.ArchTag} 복구 중...";
+
+        try
+        {
+            var result = await _installer.RepairAsync(package, cts.Token);
+            package.StatusMessage = result.Message;
+            StatusText = $"{package.ShortTitle} {package.ArchTag}: {result.Message}";
+            _registryChecker.UpdatePackageInstalledStatus([package]);
+            UpdateCounts();
+        }
+        catch (Exception ex)
+        {
+            package.StatusMessage = $"복구 오류: {ex.Message}";
+            StatusText = $"복구 실패: {ex.Message}";
+        }
+        finally
+        {
+            package.IsProcessing = false;
+            EndOperation(cts);
         }
     }
 
@@ -505,13 +659,14 @@ public partial class MainViewModel : ViewModelBase
             return;
         }
 
-        IsBusy = true;
+        using var cts = BeginOperation();
         int index = 0;
 
         try
         {
             foreach (var pkg in targets)
             {
+                cts.Token.ThrowIfCancellationRequested();
                 index++;
                 StatusText = $"[{index}/{targets.Count}] {pkg.ShortTitle} {pkg.ArchTag} 준비 및 설치 중...";
                 pkg.IsProcessing = true;
@@ -521,9 +676,15 @@ public partial class MainViewModel : ViewModelBase
                     pkg.StatusMessage = "자동 다운로드 중...";
                     try
                     {
-                        var saved = await _downloader.DownloadPackageAsync(pkg, DownloadPath);
+                        var saved = await _downloader.DownloadPackageAsync(pkg, DownloadPath, null, cts.Token);
                         pkg.LocalFilePath = saved;
                         pkg.IsLocalFileFound = true;
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        pkg.StatusMessage = "취소됨";
+                        pkg.IsProcessing = false;
+                        throw;
                     }
                     catch (Exception ex)
                     {
@@ -536,8 +697,13 @@ public partial class MainViewModel : ViewModelBase
                 try
                 {
                     pkg.StatusMessage = "설치 중...";
-                    var result = await _installer.InstallAsync(pkg);
+                    var result = await _installer.InstallAsync(pkg, cts.Token);
                     pkg.StatusMessage = result.Message;
+                }
+                catch (OperationCanceledException)
+                {
+                    pkg.StatusMessage = "취소됨";
+                    throw;
                 }
                 catch (Exception ex)
                 {
@@ -554,9 +720,15 @@ public partial class MainViewModel : ViewModelBase
             UpdateCounts();
             StatusText = "미설치 패키지 일괄 설치 작업이 완료되었습니다.";
         }
+        catch (OperationCanceledException)
+        {
+            _registryChecker.UpdatePackageInstalledStatus(Packages);
+            UpdateCounts();
+            StatusText = "일괄 설치 작업이 취소되었습니다.";
+        }
         finally
         {
-            IsBusy = false;
+            EndOperation(cts);
         }
     }
 
