@@ -737,18 +737,23 @@ public partial class MainViewModel : ViewModelBase
     {
         if (package == null || IsBusy) return;
 
-        IsBusy = true;
+        using var cts = BeginOperation();
         package.IsProcessing = true;
         package.StatusMessage = "제거 실행 중 (UAC 권한 요청)...";
         StatusText = $"{package.ShortTitle} {package.ArchTag} 제거 중...";
 
         try
         {
-            var result = await _uninstaller.UninstallAsync(package);
+            var result = await _uninstaller.UninstallAsync(package, cts.Token);
             package.StatusMessage = result.Message;
             StatusText = $"{package.ShortTitle} {package.ArchTag}: {result.Message}";
             _registryChecker.UpdatePackageInstalledStatus(Packages);
             UpdateCounts();
+        }
+        catch (OperationCanceledException)
+        {
+            package.StatusMessage = "취소됨";
+            StatusText = "제거 작업이 취소되었습니다.";
         }
         catch (Exception ex)
         {
@@ -758,7 +763,7 @@ public partial class MainViewModel : ViewModelBase
         finally
         {
             package.IsProcessing = false;
-            IsBusy = false;
+            EndOperation(cts);
         }
     }
 
@@ -767,7 +772,7 @@ public partial class MainViewModel : ViewModelBase
     {
         if (package == null || IsBusy) return;
 
-        IsBusy = true;
+        using var cts = BeginOperation();
         package.IsProcessing = true;
         StatusText = $"{package.ShortTitle} {package.ArchTag} 클린 재설치 중 (제거 후 재설치)...";
 
@@ -775,25 +780,30 @@ public partial class MainViewModel : ViewModelBase
         {
             // 1단계: 제거
             package.StatusMessage = "기존 버전 제거 중...";
-            await _uninstaller.UninstallAsync(package);
+            await _uninstaller.UninstallAsync(package, cts.Token);
             _registryChecker.UpdatePackageInstalledStatus(Packages);
 
             // 2단계: 설치 (로컬 파일 없으면 다운로드)
             if (!package.IsLocalFileFound)
             {
                 package.StatusMessage = "설치 파일 다운로드 중...";
-                var saved = await _downloader.DownloadPackageAsync(package, DownloadPath);
+                var saved = await _downloader.DownloadPackageAsync(package, DownloadPath, null, cts.Token);
                 package.LocalFilePath = saved;
                 package.IsLocalFileFound = true;
             }
 
             package.StatusMessage = "재설치 실행 중...";
-            var installResult = await _installer.InstallAsync(package);
+            var installResult = await _installer.InstallAsync(package, cts.Token);
             package.StatusMessage = $"클린 재설치: {installResult.Message}";
             StatusText = $"{package.ShortTitle} {package.ArchTag}: {installResult.Message}";
 
             _registryChecker.UpdatePackageInstalledStatus(Packages);
             UpdateCounts();
+        }
+        catch (OperationCanceledException)
+        {
+            package.StatusMessage = "취소됨";
+            StatusText = "클린 재설치 작업이 취소되었습니다.";
         }
         catch (Exception ex)
         {
@@ -803,7 +813,7 @@ public partial class MainViewModel : ViewModelBase
         finally
         {
             package.IsProcessing = false;
-            IsBusy = false;
+            EndOperation(cts);
         }
     }
 
@@ -819,13 +829,14 @@ public partial class MainViewModel : ViewModelBase
             return;
         }
 
-        IsBusy = true;
+        using var cts = BeginOperation();
         int completed = 0;
 
         try
         {
             foreach (var pkg in targets)
             {
+                cts.Token.ThrowIfCancellationRequested();
                 completed++;
                 StatusText = $"[{completed}/{targets.Count}] {pkg.ShortTitle} {pkg.ArchTag} 제거 중...";
                 pkg.IsProcessing = true;
@@ -833,8 +844,13 @@ public partial class MainViewModel : ViewModelBase
 
                 try
                 {
-                    var result = await _uninstaller.UninstallAsync(pkg);
+                    var result = await _uninstaller.UninstallAsync(pkg, cts.Token);
                     pkg.StatusMessage = result.Message;
+                }
+                catch (OperationCanceledException)
+                {
+                    pkg.StatusMessage = "취소됨";
+                    throw;
                 }
                 catch (Exception ex)
                 {
@@ -851,9 +867,15 @@ public partial class MainViewModel : ViewModelBase
             UpdateCounts();
             StatusText = $"선택한 {targets.Count}개 패키지 제거 작업이 완료되었습니다.";
         }
+        catch (OperationCanceledException)
+        {
+            _registryChecker.UpdatePackageInstalledStatus(Packages);
+            UpdateCounts();
+            StatusText = "일괄 제거 작업이 취소되었습니다.";
+        }
         finally
         {
-            IsBusy = false;
+            EndOperation(cts);
         }
     }
 
