@@ -34,7 +34,7 @@ public partial class MainWindow : Window
         e.DragEffects = hasPeFile ? DragDropEffects.Copy : DragDropEffects.None;
     }
 
-    private void OnDrop(object? sender, DragEventArgs e)
+    private async void OnDrop(object? sender, DragEventArgs e)
     {
         if (DataContext is not MainViewModel vm || vm.IsBusy)
         {
@@ -52,7 +52,7 @@ public partial class MainWindow : Window
 
         if (!string.IsNullOrEmpty(target))
         {
-            vm.AnalyzePeFile(target);
+            await vm.AnalyzePeFileAsync(target);
         }
     }
 
@@ -90,7 +90,7 @@ public partial class MainWindow : Window
                 var localPath = files[0].TryGetLocalPath();
                 if (!string.IsNullOrEmpty(localPath))
                 {
-                    vm.AnalyzePeFile(localPath);
+                    await vm.AnalyzePeFileAsync(localPath);
                 }
             }
         }
