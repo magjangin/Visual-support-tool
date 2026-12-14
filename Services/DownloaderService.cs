@@ -35,8 +35,8 @@ public class DownloaderService
 
         var destinationFile = Path.Combine(destDir, $"{package.Year}_{package.Architecture}_{package.DefaultFileName}");
 
-        // 이미 완료되고 Microsoft 서명이 유효한 파일이 있으면 재사용
-        if (File.Exists(destinationFile) && new FileInfo(destinationFile).Length > 1024 * 100 && IsMicrosoftSigned(destinationFile))
+        // 이미 완료되고 Microsoft 서명이 유효한 파일이 있으면 재사용 (서명 검증은 백그라운드 실행)
+        if (await Task.Run(() => File.Exists(destinationFile) && new FileInfo(destinationFile).Length > 1024 * 100 && IsMicrosoftSigned(destinationFile), cancellationToken))
         {
             progress?.Report(100.0);
             return destinationFile;

@@ -1,6 +1,8 @@
 using System;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.Input;
 using VisualSupportTool.Models;
 
@@ -69,37 +71,52 @@ public partial class MainViewModel
                 pkg.StatusMessage = "대기 중...";
             }
 
-            foreach (var pkg in targets)
-            {
-                cts.Token.ThrowIfCancellationRequested();
-                pkg.StatusMessage = "다운로드 중...";
-                StatusText = $"[{completed + 1}/{targets.Count}] {pkg.ShortTitle} {pkg.ArchTag} 다운로드 중...";
+            StatusText = $"총 {targets.Count}개 패키지 병렬 다운로드 중 (최대 3개 동시)...";
+            using var gate = new SemaphoreSlim(3, 3);
+            var downloadPath = DownloadPath;
 
+            var tasks = targets.Select(async pkg =>
+            {
+                await gate.WaitAsync(cts.Token);
                 try
                 {
+                    cts.Token.ThrowIfCancellationRequested();
+                    Dispatcher.UIThread.Post(() => pkg.StatusMessage = "다운로드 중...");
+
                     var progress = new Progress<double>(p => pkg.DownloadProgress = p);
-                    var saved = await _downloader.DownloadPackageAsync(pkg, DownloadPath, progress, cts.Token);
-                    pkg.LocalFilePath = saved;
-                    pkg.IsLocalFileFound = true;
-                    pkg.StatusMessage = "다운로드 완료";
-                    succeeded++;
+                    var saved = await _downloader.DownloadPackageAsync(pkg, downloadPath, progress, cts.Token);
+
+                    Dispatcher.UIThread.Post(() =>
+                    {
+                        pkg.LocalFilePath = saved;
+                        pkg.IsLocalFileFound = true;
+                        pkg.StatusMessage = "다운로드 완료";
+                    });
+                    Interlocked.Increment(ref succeeded);
                 }
                 catch (OperationCanceledException)
                 {
-                    pkg.StatusMessage = "취소됨";
+                    Dispatcher.UIThread.Post(() => pkg.StatusMessage = "취소됨");
                     throw;
                 }
                 catch (Exception ex)
                 {
-                    pkg.StatusMessage = $"다운로드 실패: {ex.Message}";
+                    Dispatcher.UIThread.Post(() => pkg.StatusMessage = $"다운로드 실패: {ex.Message}");
                 }
                 finally
                 {
-                    pkg.IsProcessing = false;
-                    completed++;
-                    OverallProgress = (double)completed / targets.Count * 100.0;
+                    gate.Release();
+                    var done = Interlocked.Increment(ref completed);
+                    Dispatcher.UIThread.Post(() =>
+                    {
+                        pkg.IsProcessing = false;
+                        OverallProgress = (double)done / targets.Count * 100.0;
+                        StatusText = $"[{done}/{targets.Count}] 다운로드 진행 중...";
+                    });
                 }
-            }
+            });
+
+            await Task.WhenAll(tasks);
 
             UpdateCounts();
             StatusText = $"총 {targets.Count}개 중 {succeeded}개 다운로드 완료되었습니다.";
