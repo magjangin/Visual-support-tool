@@ -96,7 +96,7 @@ public class SystemAdvisorService
             return new RecommendationResult(
                 Level: "Success",
                 Title: "🟢 시스템 런타임 환경 완벽: 모든 패키지 설치됨",
-                MainMessage: $"{sysInfo.FullOsSummary} 환경에 필수적인 모든 Visual C++ 런타임(2005~2022 x86/x64)이 정상 설치되어 있습니다.",
+                MainMessage: $"{sysInfo.FullOsSummary} 환경에 필수적인 모든 Visual C++ 런타임(2005~v14/2026+ x86/x64) 및 DirectX/OpenAL 런타임이 정상 설치되어 있습니다.",
                 ActionHint: "스팀 게임, 고전 게임 및 모딩 도구 구동 시 DLL 누락 오류 없이 안정적으로 실행 가능합니다. 추가 작업이 필요하지 않습니다."
             );
         }

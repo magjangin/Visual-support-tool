@@ -23,11 +23,13 @@ public partial class MainViewModel
         try
         {
             var progress = new Progress<double>(p => package.DownloadProgress = p);
-            var savedPath = await _downloader.DownloadPackageAsync(package, DownloadPath, progress, cts.Token);
+            // 개별 다운로드 버튼 클릭 시 구버전 캐시 고착을 막기 위해 최신 빌드를 강제 다시 받음
+            var savedPath = await _downloader.DownloadPackageAsync(package, DownloadPath, progress, cts.Token, forceRedownload: true);
             package.LocalFilePath = savedPath;
+            package.LocalFileVersion = Services.SteamFinderService.TryReadFileVersion(savedPath)?.ToString() ?? string.Empty;
             package.IsLocalFileFound = true;
-            package.StatusMessage = "다운로드 완료";
-            StatusText = $"{package.ShortTitle} {package.ArchTag} 다운로드 완료";
+            package.StatusMessage = "최신 다운로드 완료";
+            StatusText = $"{package.ShortTitle} {package.ArchTag} 최신 다운로드 완료";
             UpdateCounts();
         }
         catch (OperationCanceledException)
@@ -52,7 +54,7 @@ public partial class MainViewModel
     {
         if (IsBusy) return;
 
-        var targets = Packages.Where(p => !p.IsLocalFileFound).ToList();
+        var targets = Packages.Where(p => !p.IsLocalFileFound && !string.IsNullOrWhiteSpace(p.DownloadUrl)).ToList();
         if (targets.Count == 0)
         {
             StatusText = "모든 패키지 파일이 이미 로컬에 준비되어 있습니다.";
@@ -89,6 +91,7 @@ public partial class MainViewModel
                     Dispatcher.UIThread.Post(() =>
                     {
                         pkg.LocalFilePath = saved;
+                        pkg.LocalFileVersion = Services.SteamFinderService.TryReadFileVersion(saved)?.ToString() ?? string.Empty;
                         pkg.IsLocalFileFound = true;
                         pkg.StatusMessage = "다운로드 완료";
                     });

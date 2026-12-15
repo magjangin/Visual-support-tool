@@ -1,14 +1,19 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Runtime.Versioning;
+using System.Text.RegularExpressions;
 using Microsoft.Win32;
+using VisualSupportTool.Models;
 
 namespace VisualSupportTool.Services;
 
 [SupportedOSPlatform("windows")]
-public class RegistryCheckerService
+public partial class RegistryCheckerService
 {
+    [GeneratedRegex(@"20\d{2}")]
+    private static partial Regex YearRegex();
     public record InstalledVcEntry(
         string DisplayName,
         string DisplayVersion,
@@ -77,16 +82,35 @@ public class RegistryCheckerService
     {
         foreach (var pkg in packages)
         {
-            var matches = FindMatchingInstalls(pkg, installedList);
             pkg.UninstallCommands.Clear();
             pkg.InstalledGuids.Clear();
+
+            if (pkg.Kind == PackageKind.DirectX)
+            {
+                var dxInstalled = IsDirectXJun2010Installed();
+                pkg.IsSystemInstalled = dxInstalled;
+                pkg.InstalledVersion = dxInstalled ? "Jun 2010 (d3dx9_43)" : "미설치";
+                continue;
+            }
+
+            if (pkg.Kind == PackageKind.OpenAl)
+            {
+                var oalInstalled = IsOpenAlInstalled();
+                pkg.IsSystemInstalled = oalInstalled;
+                pkg.InstalledVersion = oalInstalled ? "OpenAL32.dll 확인됨" : "미설치";
+                continue;
+            }
+
+            var matches = FindMatchingInstalls(pkg, installedList);
 
             if (matches.Count > 0)
             {
                 pkg.IsSystemInstalled = true;
 
-                // 버전 정보 표시 (가장 구체적인 버전)
-                var bestMatch = matches.FirstOrDefault(m => !string.IsNullOrWhiteSpace(m.DisplayVersion)) ?? matches[0];
+                // 가장 높은 실제 버전(Version.TryParse)을 우선 표시
+                var bestMatch = matches
+                    .OrderByDescending(m => TryParseVersion(m.DisplayVersion) ?? new Version(0, 0))
+                    .First();
                 pkg.InstalledVersion = string.IsNullOrWhiteSpace(bestMatch.DisplayVersion)
                     ? "설치됨"
                     : bestMatch.DisplayVersion;
@@ -130,15 +154,10 @@ public class RegistryCheckerService
             if (targetIsX64 && !itemIsX64) continue;
             if (!targetIsX64 && !itemIsX86) continue;
 
-            // 2015-2022 (v14x)
-            if (pkg.Year == "2015-2022" || pkg.Year == "2022" || pkg.Year == "2019" || pkg.Year == "2017" || pkg.Year == "2015")
+            // v14 (2015-2026+ 동적 연도 및 v14 표기 통합)
+            if (IsV14PackageYear(pkg.Year))
             {
-                if (item.DisplayName.Contains("2015-2022", StringComparison.OrdinalIgnoreCase) ||
-                    item.DisplayName.Contains("2022", StringComparison.OrdinalIgnoreCase) ||
-                    item.DisplayName.Contains("2019", StringComparison.OrdinalIgnoreCase) ||
-                    item.DisplayName.Contains("2017", StringComparison.OrdinalIgnoreCase) ||
-                    item.DisplayName.Contains("2015", StringComparison.OrdinalIgnoreCase) ||
-                    item.DisplayName.Contains("v14", StringComparison.OrdinalIgnoreCase))
+                if (IsV14DisplayName(item.DisplayName))
                 {
                     matched.Add(item);
                 }
@@ -153,5 +172,48 @@ public class RegistryCheckerService
         }
 
         return matched;
+    }
+
+    public static bool IsV14PackageYear(string year)
+        => year.Equals("v14", StringComparison.OrdinalIgnoreCase) ||
+           year.StartsWith("2015", StringComparison.OrdinalIgnoreCase) ||
+           (int.TryParse(year, out int y) && y >= 2015);
+
+    public static bool IsV14DisplayName(string displayName)
+    {
+        if (displayName.Contains("v14", StringComparison.OrdinalIgnoreCase))
+            return true;
+
+        foreach (Match m in YearRegex().Matches(displayName))
+        {
+            if (int.TryParse(m.Value, out int y) && y >= 2015)
+                return true;
+        }
+
+        return false;
+    }
+
+    public static Version? TryParseVersion(string? versionText)
+    {
+        if (string.IsNullOrWhiteSpace(versionText)) return null;
+        var token = versionText.Split(' ')[0].Trim();
+        return Version.TryParse(token, out var v) ? v : null;
+    }
+
+    public static bool IsDirectXJun2010Installed()
+    {
+        var sys32 = Environment.GetFolderPath(Environment.SpecialFolder.System);
+        var sysWow = Environment.GetFolderPath(Environment.SpecialFolder.SystemX86);
+        bool has32 = !string.IsNullOrEmpty(sys32) && File.Exists(Path.Combine(sys32, "d3dx9_43.dll"));
+        bool hasWow = string.IsNullOrEmpty(sysWow) || File.Exists(Path.Combine(sysWow, "d3dx9_43.dll"));
+        return has32 && hasWow;
+    }
+
+    public static bool IsOpenAlInstalled()
+    {
+        var sys32 = Environment.GetFolderPath(Environment.SpecialFolder.System);
+        var sysWow = Environment.GetFolderPath(Environment.SpecialFolder.SystemX86);
+        return (!string.IsNullOrEmpty(sys32) && File.Exists(Path.Combine(sys32, "OpenAL32.dll"))) ||
+               (!string.IsNullOrEmpty(sysWow) && File.Exists(Path.Combine(sysWow, "OpenAL32.dll")));
     }
 }

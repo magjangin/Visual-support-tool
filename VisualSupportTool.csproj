@@ -1,10 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net8.0-windows</TargetFramework>
-    <Version>0.1.4</Version>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Version>0.2.0</Version>
     <Nullable>enable</Nullable>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\avalonia-logo.ico</ApplicationIcon>
+    <DefaultItemExcludes>$(DefaultItemExcludes);VisualSupportTool.Tests\**</DefaultItemExcludes>
   </PropertyGroup>
 
   <ItemGroup>

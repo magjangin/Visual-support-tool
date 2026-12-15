@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Text.RegularExpressions;
 using Microsoft.Win32;
 
@@ -127,9 +129,127 @@ public partial class SteamFinderService
         return [.. redistPaths];
     }
 
+    public List<string> FindCommonRedistRoots(string? customPath = null)
+    {
+        var roots = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        if (!string.IsNullOrWhiteSpace(customPath) && Directory.Exists(customPath))
+        {
+            var full = Path.GetFullPath(customPath).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            if (full.EndsWith("vcredist", StringComparison.OrdinalIgnoreCase))
+            {
+                var parent = Path.GetDirectoryName(full);
+                if (!string.IsNullOrEmpty(parent) && Directory.Exists(parent))
+                    roots.Add(parent);
+            }
+            else if (full.EndsWith("_CommonRedist", StringComparison.OrdinalIgnoreCase))
+            {
+                roots.Add(full);
+            }
+            else
+            {
+                var sub = Path.Combine(full, "steamapps", "common", "Steamworks Shared", "_CommonRedist");
+                if (Directory.Exists(sub))
+                    roots.Add(sub);
+            }
+        }
+
+        foreach (var dir in DetectSteamDirectories())
+        {
+            var target = Path.Combine(dir, "steamapps", "common", "Steamworks Shared", "_CommonRedist");
+            if (Directory.Exists(target))
+                roots.Add(Path.GetFullPath(target));
+        }
+
+        return [.. roots];
+    }
+
+    public Dictionary<string, string> ScanExtraCommonRedistFiles(IEnumerable<string> commonRedistRoots)
+    {
+        var found = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var root in commonRedistRoots)
+        {
+            if (!Directory.Exists(root)) continue;
+
+            // DirectX Jun2010
+            var dxDir = Path.Combine(root, "DirectX");
+            if (Directory.Exists(dxDir) && !found.ContainsKey("directx_jun2010"))
+            {
+                try
+                {
+                    var dxExe = Directory.EnumerateFiles(dxDir, "DXSETUP.exe", SearchOption.AllDirectories)
+                        .FirstOrDefault();
+                    if (!string.IsNullOrEmpty(dxExe))
+                        found["directx_jun2010"] = dxExe;
+                }
+                catch { }
+            }
+
+            // OpenAL
+            var oalDir = Path.Combine(root, "OpenAL");
+            if (Directory.Exists(oalDir) && !found.ContainsKey("openal_2"))
+            {
+                try
+                {
+                    var oalExe = Directory.EnumerateFiles(oalDir, "oalinst.exe", SearchOption.AllDirectories)
+                        .FirstOrDefault();
+                    if (!string.IsNullOrEmpty(oalExe))
+                        found["openal_2"] = oalExe;
+                }
+                catch { }
+            }
+        }
+
+        return found;
+    }
+
+    public static Version? TryReadFileVersion(string filePath)
+    {
+        try
+        {
+            if (!File.Exists(filePath)) return null;
+            var info = FileVersionInfo.GetVersionInfo(filePath);
+            if (info.FileMajorPart > 0 || info.FileMinorPart > 0 || info.FileBuildPart > 0)
+            {
+                return new Version(
+                    Math.Max(0, info.FileMajorPart),
+                    Math.Max(0, info.FileMinorPart),
+                    Math.Max(0, info.FileBuildPart),
+                    Math.Max(0, info.FilePrivatePart));
+            }
+            if (!string.IsNullOrWhiteSpace(info.FileVersion))
+            {
+                var clean = info.FileVersion.Split(' ')[0].Replace(',', '.').Trim();
+                if (Version.TryParse(clean, out var parsed))
+                    return parsed;
+            }
+        }
+        catch { }
+        return null;
+    }
+
+    public static bool IsNewerCandidate(string candidatePath, string existingPath)
+    {
+        var candVer = TryReadFileVersion(candidatePath);
+        var existVer = TryReadFileVersion(existingPath);
+
+        if (candVer is not null && existVer is not null)
+        {
+            var cmp = candVer.CompareTo(existVer);
+            if (cmp != 0) return cmp > 0;
+        }
+        else if (candVer is not null && existVer is null)
+        {
+            return true;
+        }
+
+        return File.GetLastWriteTimeUtc(candidatePath) > File.GetLastWriteTimeUtc(existingPath);
+    }
+
     public Dictionary<string, string> ScanVcRedistFiles(IEnumerable<string> redistFolders)
     {
-        // Key: "2005_x86", "2005_x64", "2008_x86", ..., "2022_x64"
+        // Key: "2005_x86", ..., "2013_x64", "v14_x86", "v14_x64", plus extra keys ("directx_jun2010", "openal_2")
         var foundFiles = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var folder in redistFolders)
@@ -143,37 +263,69 @@ public partial class SteamFinderService
                     var fileName = Path.GetFileName(file);
                     var parentDirName = Path.GetFileName(Path.GetDirectoryName(file) ?? string.Empty);
 
-                    // 연도 감지
-                    var yearMatch = YearRegex().Match(parentDirName);
-                    var year = yearMatch.Success ? yearMatch.Value : null;
-
-                    if (string.IsNullOrEmpty(year))
+                    // DirectX / OpenAL 다운로드 캐시 파일 감지
+                    if (fileName.Contains("dxwebsetup", StringComparison.OrdinalIgnoreCase) ||
+                        fileName.Equals("DXSETUP.exe", StringComparison.OrdinalIgnoreCase))
                     {
-                        var fileYearMatch = YearRegex().Match(fileName);
-                        if (fileYearMatch.Success) year = fileYearMatch.Value;
+                        UpsertNewest(foundFiles, "directx_jun2010", file);
+                        continue;
                     }
-
-                    if (string.IsNullOrEmpty(year)) continue;
+                    if (fileName.Contains("oalinst", StringComparison.OrdinalIgnoreCase))
+                    {
+                        UpsertNewest(foundFiles, "openal_2", file);
+                        continue;
+                    }
 
                     var isX64 = fileName.Contains("x64", StringComparison.OrdinalIgnoreCase);
                     var isX86 = fileName.Contains("x86", StringComparison.OrdinalIgnoreCase);
+                    if (!isX64 && !isX86) continue;
+                    var arch = isX64 ? "x64" : "x86";
 
-                    if (isX64)
-                    {
-                        var key = $"{year}_x64";
-                        if (!foundFiles.ContainsKey(key)) foundFiles[key] = file;
-                    }
-                    else if (isX86)
-                    {
-                        var key = $"{year}_x86";
-                        if (!foundFiles.ContainsKey(key)) foundFiles[key] = file;
-                    }
+                    // v14 (2015~2026+ 동적 연도 및 v14 폴더/파일명 통합)
+                    string? normalizedGroup = ResolveVcVersionGroup(parentDirName, fileName);
+                    if (string.IsNullOrEmpty(normalizedGroup)) continue;
+
+                    var key = $"{normalizedGroup}_{arch}";
+                    UpsertNewest(foundFiles, key, file);
                 }
             }
             catch { }
         }
 
         return foundFiles;
+    }
+
+    public static string? ResolveVcVersionGroup(string parentDirName, string fileName)
+    {
+        if (parentDirName.Contains("v14", StringComparison.OrdinalIgnoreCase) ||
+            fileName.StartsWith("v14_", StringComparison.OrdinalIgnoreCase))
+        {
+            return "v14";
+        }
+
+        var yearMatch = YearRegex().Match(parentDirName);
+        if (!yearMatch.Success)
+            yearMatch = YearRegex().Match(fileName);
+
+        if (yearMatch.Success && int.TryParse(yearMatch.Value, out int yearNum))
+        {
+            // 2015 이상(2015, 2017, 2019, 2022, 2026, 2027...)은 모두 ABI 호환 v14 런타임 계열로 통합
+            return yearNum >= 2015 ? "v14" : yearMatch.Value;
+        }
+
+        // 연도 없는 순수 vc_redist.x64.exe / vc_redist.x86.exe 역시 v14 계열
+        if (fileName.StartsWith("vc_redist.", StringComparison.OrdinalIgnoreCase))
+            return "v14";
+
+        return null;
+    }
+
+    private static void UpsertNewest(Dictionary<string, string> map, string key, string candidatePath)
+    {
+        if (!map.TryGetValue(key, out var existing) || IsNewerCandidate(candidatePath, existing))
+        {
+            map[key] = candidatePath;
+        }
     }
 
     private static List<string> ParseLibraryFoldersVdf(string vdfPath)
