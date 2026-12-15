@@ -11,13 +11,22 @@ public class InstallerService
     public record InstallResult(bool Success, int ExitCode, string Message);
 
     public Task<InstallResult> InstallAsync(Models.VcPackageInfo package, CancellationToken cancellationToken = default)
-        => RunInstallerAsync(package, package.SilentArgs, "설치", cancellationToken);
+    {
+        var args = package.SilentArgs;
+        if (!string.IsNullOrWhiteSpace(package.WebInstallerSilentArgs) &&
+            !string.IsNullOrWhiteSpace(package.LocalFilePath) &&
+            Path.GetFileName(package.LocalFilePath).Contains("dxwebsetup", StringComparison.OrdinalIgnoreCase))
+        {
+            args = package.WebInstallerSilentArgs;
+        }
+        return RunInstallerAsync(package, args, "설치", cancellationToken);
+    }
 
     public Task<InstallResult> RepairAsync(Models.VcPackageInfo package, CancellationToken cancellationToken = default)
     {
         string repairArgs = package.Year switch
         {
-            "2015-2022" or "2013" or "2012" => "/repair /quiet /norestart",
+            "v14" or "2015-2022" or "2013" or "2012" => "/repair /quiet /norestart",
             "2010" => "/repair /q /norestart",
             _ => package.SilentArgs
         };

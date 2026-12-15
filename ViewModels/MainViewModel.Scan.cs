@@ -27,14 +27,25 @@ public partial class MainViewModel
             {
                 var installed = _registryChecker.GetInstalledVcList();
                 var dirs = _steamFinder.FindCommonRedistPaths(steamPath);
+                var commonRoots = _steamFinder.FindCommonRedistRoots(steamPath);
                 var files = _steamFinder.ScanVcRedistFiles(dirs);
 
+                // Steam _CommonRedist 내 DirectX / OpenAL 캐시 추가 스캔
+                foreach (var kvp in _steamFinder.ScanExtraCommonRedistFiles(commonRoots))
+                {
+                    if (!files.TryGetValue(kvp.Key, out var existing) || Services.SteamFinderService.IsNewerCandidate(kvp.Value, existing))
+                    {
+                        files[kvp.Key] = kvp.Value;
+                    }
+                }
+
+                // Downloads 캐시도 함께 스캔하되, FileVersion이 더 최신인 쪽을 우선 선택
                 if (Directory.Exists(downloadPath))
                 {
                     var downloadedMap = _steamFinder.ScanVcRedistFiles([downloadPath]);
                     foreach (var kvp in downloadedMap)
                     {
-                        if (!files.ContainsKey(kvp.Key))
+                        if (!files.TryGetValue(kvp.Key, out var existing) || Services.SteamFinderService.IsNewerCandidate(kvp.Value, existing))
                         {
                             files[kvp.Key] = kvp.Value;
                         }
@@ -50,34 +61,15 @@ public partial class MainViewModel
             // 2. Steam Redist 경로 표시
             DetectedSteamLocations = redistDirs.Count > 0 ? string.Join(", ", redistDirs) : "감지된 Steam vcredist 경로 없음";
 
-            // 3. 각 패키지에 매핑
+            // 3. 각 패키지에 매핑 (v14/2015+ 동적 통합 및 DirectX/OpenAL 포함)
             foreach (var pkg in Packages)
             {
-                string? matchedFile = null;
-
-                if (pkg.Year == "2015-2022")
-                {
-                    var arch = pkg.Architecture == PackageArch.X64 ? "x64" : "x86";
-                    string[] candidates = [$"2022_{arch}", $"2019_{arch}", $"2017_{arch}", $"2015_{arch}"];
-                    foreach (var c in candidates)
-                    {
-                        if (foundFiles.TryGetValue(c, out var f))
-                        {
-                            matchedFile = f;
-                            break;
-                        }
-                    }
-                }
-                else
-                {
-                    var arch = pkg.Architecture == PackageArch.X64 ? "x64" : "x86";
-                    var key = $"{pkg.Year}_{arch}";
-                    foundFiles.TryGetValue(key, out matchedFile);
-                }
+                foundFiles.TryGetValue(pkg.Key, out var matchedFile);
 
                 if (!string.IsNullOrEmpty(matchedFile) && File.Exists(matchedFile))
                 {
                     pkg.LocalFilePath = matchedFile;
+                    pkg.LocalFileVersion = Services.SteamFinderService.TryReadFileVersion(matchedFile)?.ToString() ?? string.Empty;
                     pkg.IsLocalFileFound = true;
                     pkg.DownloadProgress = 100.0;
                     pkg.StatusMessage = "파일 준비됨";
@@ -85,9 +77,10 @@ public partial class MainViewModel
                 else
                 {
                     pkg.LocalFilePath = null;
+                    pkg.LocalFileVersion = string.Empty;
                     pkg.IsLocalFileFound = false;
                     pkg.DownloadProgress = 0.0;
-                    pkg.StatusMessage = "다운로드 필요";
+                    pkg.StatusMessage = string.IsNullOrWhiteSpace(pkg.DownloadUrl) ? "Steam 캐시 필요" : "다운로드 필요";
                 }
             }
 
