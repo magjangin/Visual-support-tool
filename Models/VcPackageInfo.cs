@@ -8,7 +8,15 @@ namespace VisualSupportTool.Models;
 public enum PackageArch
 {
     X86,
-    X64
+    X64,
+    All
+}
+
+public enum PackageKind
+{
+    VcRedist,
+    DirectX,
+    OpenAl
 }
 
 public partial class VcPackageInfo : ObservableObject
@@ -18,9 +26,12 @@ public partial class VcPackageInfo : ObservableObject
     public string ShortTitle { get; set; } = string.Empty;
     public string Year { get; set; } = string.Empty;
     public PackageArch Architecture { get; set; }
+    public PackageKind Kind { get; set; } = PackageKind.VcRedist;
+    public bool RequiresMicrosoftSignature { get; set; } = true;
     public string DownloadUrl { get; set; } = string.Empty;
     public string DefaultFileName { get; set; } = string.Empty;
     public string SilentArgs { get; set; } = string.Empty;
+    public string? WebInstallerSilentArgs { get; set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(FileSourceDisplay))]
@@ -35,6 +46,10 @@ public partial class VcPackageInfo : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsMissingInstall))]
     private bool _isSystemInstalled;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FileSourceDisplay))]
+    private string _localFileVersion = string.Empty;
 
     [ObservableProperty]
     private string _installedVersion = string.Empty;
@@ -52,7 +67,12 @@ public partial class VcPackageInfo : ObservableObject
     private string _statusMessage = "확인 대기 중";
 
     public bool IsX64 => Architecture == PackageArch.X64;
-    public string ArchTag => IsX64 ? "x64" : "x86";
+    public string ArchTag => Architecture switch
+    {
+        PackageArch.X64 => "x64",
+        PackageArch.X86 => "x86",
+        _ => "x86/x64"
+    };
 
     public bool IsMissingInstall => !IsSystemInstalled;
 
@@ -71,10 +91,13 @@ public partial class VcPackageInfo : ObservableObject
         get
         {
             if (!IsLocalFileFound || string.IsNullOrEmpty(LocalFilePath))
-                return "파일 없음 (다운로드 필요)";
+                return string.IsNullOrWhiteSpace(DownloadUrl)
+                    ? "파일 없음 (Steam 캐시 필요)"
+                    : "파일 없음 (다운로드 필요)";
+            var verSuffix = string.IsNullOrWhiteSpace(LocalFileVersion) ? "" : $" v{LocalFileVersion}";
             return IsFromSteam
-                ? $"Steam 캐시 보유 ({FileNameOnly})"
-                : $"다운로드 파일 보유 ({FileNameOnly})";
+                ? $"Steam 캐시 보유 ({FileNameOnly}{verSuffix})"
+                : $"다운로드 파일 보유 ({FileNameOnly}{verSuffix})";
         }
     }
 }

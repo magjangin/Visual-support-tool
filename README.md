@@ -1,7 +1,7 @@
 # 🛠️ Visual C++ Runtime Helper (Visual Support Tool)
 
 <p align="center">
-  <img src="https://img.shields.io/badge/.NET-8.0-512BD4?style=for-the-badge&logo=dotnet&logoColor=white" alt=".NET 8.0" />
+  <img src="https://img.shields.io/badge/.NET-10.0-512BD4?style=for-the-badge&logo=dotnet&logoColor=white" alt=".NET 10.0" />
   <img src="https://img.shields.io/badge/Avalonia-12.2.1-8B5CF6?style=for-the-badge&logo=avalonia&logoColor=white" alt="Avalonia UI" />
   <img src="https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011-0078D6?style=for-the-badge&logo=windows&logoColor=white" alt="Windows" />
   <img src="https://img.shields.io/badge/License-MIT-green?style=for-the-badge" alt="License" />
@@ -53,18 +53,20 @@
 
 | 패키지 | 아키텍처 | 설치 옵션 | 제거 옵션 | 제공 출처 |
 | :--- | :---: | :---: | :---: | :--- |
-| **Visual C++ 2015-2022 (v14x)** | x64 / x86 | `/install /quiet /norestart` | `/uninstall /quiet /norestart` | MS aka.ms / Steam 2022~2015 |
+| **Visual C++ v14 (2015-2026+)** | x64 / x86 | `/install /quiet /norestart` | `/uninstall /quiet /norestart` | MS `aka.ms/vc14` / Steam v14·2022+ (`FileVersion` 최신 우선) |
 | **Visual C++ 2013 (v120)** | x64 / x86 | `/install /quiet /norestart` | `/uninstall /quiet /norestart` | MS CDN / Steam 2013 |
 | **Visual C++ 2012 Update 4 (v110)** | x64 / x86 | `/install /quiet /norestart` | `/uninstall /quiet /norestart` | MS CDN / Steam 2012 |
 | **Visual C++ 2010 SP1 (v100)** | x64 / x86 | `/q /norestart` | `MsiExec /X{GUID} /qn` | MS CDN / Steam 2010 |
 | **Visual C++ 2008 SP1 (v90)** | x64 / x86 | `/q` | `MsiExec /X{GUID} /qn` | MS CDN / Steam 2008 |
 | **Visual C++ 2005 SP1 (v80)** | x64 / x86 | `/q` | `MsiExec /X{GUID} /qn` | MS CDN / Steam 2005 |
+| **DirectX End-User Runtime (Jun 2010)** | x86 / x64 | `/silent` (`dxwebsetup`: `/Q`) | — | Steam `_CommonRedist\DirectX` / MS CDN |
+| **OpenAL 2.0.7.0 (Audio Runtime)** | x86 / x64 | `/s` | — | Steam `_CommonRedist\OpenAL` |
 
 ---
 
 ## 🛠️ 기술 스택 및 아키텍처
 
-* **Language & Framework:** C# (.NET 8.0 LTS Windows)
+* **Language & Framework:** C# (.NET 10.0 LTS Windows)
 * **UI Framework:** [Avalonia UI 12.2.1](https://avaloniaui.net/) (Fluent Theme)
 * **Architecture Pattern:** MVVM (CommunityToolkit.Mvvm)
 * **Services:**

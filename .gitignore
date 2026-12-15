@@ -1,4 +1,4 @@
-## [Visual Studio / .NET]
+﻿## [Visual Studio / .NET]
 [Bb]in/
 [Oo]bj/
 .vs/
@@ -19,3 +19,4 @@ ehthumbs.db
 Desktop.ini
 $RECYCLE.BIN/
 .DS_Store
+publish/
