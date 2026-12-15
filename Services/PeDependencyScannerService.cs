@@ -47,7 +47,7 @@ public class PeDependencyScannerService
         {
             var upper = dll.ToUpperInvariant();
 
-            // VC++ 2015-2022 (v14x)
+            // VC++ v14 (2015-2026+)
             if (upper.StartsWith("VCRUNTIME140", StringComparison.Ordinal) ||
                 upper.StartsWith("MSVCP140", StringComparison.Ordinal) ||
                 upper.StartsWith("CONCRT140", StringComparison.Ordinal) ||
@@ -55,7 +55,7 @@ public class PeDependencyScannerService
                 upper == "ATL140.DLL" ||
                 upper == "VCCORLIB140.DLL")
             {
-                requiredVcKeys.Add($"2015-2022_{archSuffix}");
+                requiredVcKeys.Add($"v14_{archSuffix}");
             }
             // VC++ 2013 (v120)
             else if (upper.StartsWith("MSVCR120", StringComparison.Ordinal) ||
@@ -99,10 +99,12 @@ public class PeDependencyScannerService
                      upper == "XINPUT1_3.DLL" ||
                      upper.StartsWith("XAUDIO2_", StringComparison.Ordinal))
             {
+                requiredVcKeys.Add("directx_jun2010");
                 extraHints.Add($"DirectX End-User Runtime ({dll})");
             }
             else if (upper == "OPENAL32.DLL")
             {
+                requiredVcKeys.Add("openal_2");
                 extraHints.Add("OpenAL (OpenAL32.dll)");
             }
         }

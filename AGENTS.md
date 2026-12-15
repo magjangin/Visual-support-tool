@@ -5,7 +5,7 @@
 
 ## 0. 프로젝트 개요
 
-- **무엇인가:** Visual C++ 런타임 헬퍼(Avalonia 12.2.1, `net8.0-windows`, 현재 버전 `0.1.4`). 설치된 VC++ 재배포 패키지를 레지스트리로 점검하고 PE(`.exe`/`.dll`) 의존성 진단, 서명 검증 다운로드, 설치/복구/제거, 스팀 게임 탐색까지 지원.
+- **무엇인가:** Visual C++ 런타임 헬퍼(Avalonia 12.2.1, `net10.0-windows`, 현재 버전 `0.2.0`). 설치된 VC++ 재배포 패키지(2005~v14/2026+) 및 DirectX Jun2010·OpenAL 2.0을 점검하고, PE(`.exe`/`.dll`) 의존성 진단, Steam `_CommonRedist` 동적 연도/`FileVersion` 최신 선택, 서명 검증 다운로드(`aka.ms/vc14/...`), 설치/복구/제거까지 지원.
 - **종류:** 게임 모드가 아닌 앱/도구
 - **최근 수정일(파일 기준):** 2026-11-05
 - **git 원격:** `H:\local-repos\Visual`
@@ -25,8 +25,8 @@
 
 ## 2. 런타임 백엔드 및 디컴파일 경로
 
-- 게임 모드가 아님. 런타임/언어: .NET (`net8.0-windows`)
-- 모드/앱 프로젝트 `VisualSupportTool.csproj` 타깃 프레임워크: `net8.0-windows` (SDK 스타일)
+- 게임 모드가 아님. 런타임/언어: .NET (`net10.0-windows`)
+- 모드/앱 프로젝트 `VisualSupportTool.csproj` 타깃 프레임워크: `net10.0-windows` (SDK 스타일), 단위 테스트 `VisualSupportTool.Tests\VisualSupportTool.Tests.csproj` (xUnit 17개 테스트 통과)
 
 ## 3. 설계 의도와 우회 사유 (Rationale)
 
@@ -73,7 +73,10 @@
 - `VisualSupportTool.csproj`:
   ```powershell
   dotnet build "VisualSupportTool.csproj" -c Release
+  dotnet test "VisualSupportTool.Tests\VisualSupportTool.Tests.csproj" -c Release
+  .\publish.bat
   ```
+- 단일 EXE 출력: `publish\VisualSupportTool.exe` (`win-x64`, `PublishSingleFile=true`, `IncludeNativeLibrariesForSelfExtract=true`)
 
 ## 7. 다음 작업자에게
 

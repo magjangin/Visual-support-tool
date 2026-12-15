@@ -28,15 +28,24 @@ public class DownloaderService
         Models.VcPackageInfo package,
         string? targetDirectory = null,
         IProgress<double>? progress = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        bool forceRedownload = false)
     {
+        if (string.IsNullOrWhiteSpace(package.DownloadUrl))
+        {
+            throw new InvalidOperationException($"{package.ShortTitle}은(는) 온라인 다운로드 URL이 없어 Steam 캐시 파일이 필요합니다.");
+        }
+
         var destDir = string.IsNullOrWhiteSpace(targetDirectory) ? DefaultDownloadDirectory : targetDirectory;
         Directory.CreateDirectory(destDir);
 
         var destinationFile = Path.Combine(destDir, $"{package.Year}_{package.Architecture}_{package.DefaultFileName}");
 
-        // 이미 완료되고 Microsoft 서명이 유효한 파일이 있으면 재사용 (서명 검증은 백그라운드 실행)
-        if (await Task.Run(() => File.Exists(destinationFile) && new FileInfo(destinationFile).Length > 1024 * 100 && IsMicrosoftSigned(destinationFile), cancellationToken))
+        // forceRedownload가 아닐 때만 기존 유효 파일 재사용
+        if (!forceRedownload && await Task.Run(() =>
+            File.Exists(destinationFile) &&
+            new FileInfo(destinationFile).Length > 1024 * 100 &&
+            (!package.RequiresMicrosoftSignature || IsMicrosoftSigned(destinationFile)), cancellationToken))
         {
             progress?.Report(100.0);
             return destinationFile;
@@ -75,7 +84,7 @@ public class DownloaderService
                 }
             }
 
-            if (!IsMicrosoftSigned(partFile))
+            if (package.RequiresMicrosoftSignature && !IsMicrosoftSigned(partFile))
             {
                 throw new CryptographicException("다운로드된 파일의 Microsoft 디지털 서명 검증에 실패했습니다.");
             }

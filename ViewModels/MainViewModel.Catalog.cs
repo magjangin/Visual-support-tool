@@ -11,25 +11,25 @@ public partial class MainViewModel
 
         Packages.Add(new VcPackageInfo
         {
-            Key = "2015-2022_x64",
-            Year = "2015-2022",
-            DisplayName = "Visual C++ 2015-2022 (v14x) 64-bit",
-            ShortTitle = "Visual C++ 2015-2022",
+            Key = "v14_x64",
+            Year = "v14",
+            DisplayName = "Visual C++ v14 (2015-2026+) 64-bit",
+            ShortTitle = "Visual C++ v14 (2015+)",
             Architecture = PackageArch.X64,
             DefaultFileName = "vc_redist.x64.exe",
-            DownloadUrl = "https://aka.ms/vs/17/release/vc_redist.x64.exe",
+            DownloadUrl = "https://aka.ms/vc14/vc_redist.x64.exe",
             SilentArgs = "/install /quiet /norestart"
         });
 
         Packages.Add(new VcPackageInfo
         {
-            Key = "2015-2022_x86",
-            Year = "2015-2022",
-            DisplayName = "Visual C++ 2015-2022 (v14x) 32-bit",
-            ShortTitle = "Visual C++ 2015-2022",
+            Key = "v14_x86",
+            Year = "v14",
+            DisplayName = "Visual C++ v14 (2015-2026+) 32-bit",
+            ShortTitle = "Visual C++ v14 (2015+)",
             Architecture = PackageArch.X86,
             DefaultFileName = "vc_redist.x86.exe",
-            DownloadUrl = "https://aka.ms/vs/17/release/vc_redist.x86.exe",
+            DownloadUrl = "https://aka.ms/vc14/vc_redist.x86.exe",
             SilentArgs = "/install /quiet /norestart"
         });
 
@@ -151,6 +151,34 @@ public partial class MainViewModel
             DefaultFileName = "vcredist_x86.exe",
             DownloadUrl = "https://download.microsoft.com/download/8/B/4/8B42259F-5D70-43F4-AC2E-4B208FD8D66A/vcredist_x86.EXE",
             SilentArgs = "/q"
+        });
+
+        Packages.Add(new VcPackageInfo
+        {
+            Key = "directx_jun2010",
+            Year = "DirectX",
+            Kind = PackageKind.DirectX,
+            DisplayName = "DirectX End-User Runtime (Jun 2010)",
+            ShortTitle = "DirectX Jun 2010",
+            Architecture = PackageArch.All,
+            DefaultFileName = "dxwebsetup.exe",
+            DownloadUrl = "https://download.microsoft.com/download/1/7/1/1718CCC4-6315-4D8E-9543-8E28A4E18C4C/dxwebsetup.exe",
+            SilentArgs = "/silent",
+            WebInstallerSilentArgs = "/Q"
+        });
+
+        Packages.Add(new VcPackageInfo
+        {
+            Key = "openal_2",
+            Year = "OpenAL",
+            Kind = PackageKind.OpenAl,
+            RequiresMicrosoftSignature = false,
+            DisplayName = "OpenAL 2.0.7.0 (Audio Runtime)",
+            ShortTitle = "OpenAL 2.0",
+            Architecture = PackageArch.All,
+            DefaultFileName = "oalinst.exe",
+            DownloadUrl = string.Empty,
+            SilentArgs = "/s"
         });
 
         TotalCount = Packages.Count;
