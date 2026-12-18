@@ -1,3 +1,5 @@
+[한국어](troubleshooting-guide.md) · [English](../docs-en/troubleshooting-guide.md) · [日本語](../docs-ja/troubleshooting-guide.md) · [简体中文](../docs-zh-CN/troubleshooting-guide.md)
+
 # 🔍 실전 트러블슈팅 가이드 (Troubleshooting Guide)
 
 이 문서는 게임 및 애플리케이션 실행 중 자주 마주치는 **"가짜 `DllNotFoundException`"**과 **런타임 종속성 문제**의 원인을 심층 분석하고, **Visual Support Tool**을 통해 이를 진단하고 해결하는 방법을 설명합니다.

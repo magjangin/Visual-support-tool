@@ -1,6 +1,6 @@
 [한국어](README.md) · [English](README.en.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md)
 
-> This is a translation of the Korean README. Linked documents are written in Korean.
+> This is a translation of the Korean README.
 
 # 🛠️ Visual C++ Runtime Helper (Visual Support Tool)
 
@@ -49,7 +49,7 @@
 ## 💡 Real-world use cases & troubleshooting
 
 * ❓ **"The DLL file is definitely in the plugins folder, so why do I get a `DllNotFoundException`?"**
-  * For how the **false `DllNotFoundException` (Win32 Error 126)** that often occurs when running Unity (Mono/Il2Cpp) and Steam games works, and a real-world case analysis of why the Visual C++ runtime (especially 32-bit x86) is needed, see the [**practical troubleshooting guide (docs/troubleshooting-guide.md)**](docs/troubleshooting-guide.md).
+  * For how the **false `DllNotFoundException` (Win32 Error 126)** that often occurs when running Unity (Mono/Il2Cpp) and Steam games works, and a real-world case analysis of why the Visual C++ runtime (especially 32-bit x86) is needed, see the [**practical troubleshooting guide (docs-en/troubleshooting-guide.md)**](docs-en/troubleshooting-guide.md).
 
 ---
 

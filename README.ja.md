@@ -1,6 +1,6 @@
 [한국어](README.md) · [English](README.en.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md)
 
-> この文書は韓国語 README の翻訳です。リンク先のドキュメントは韓国語で書かれています。
+> この文書は韓国語 README の翻訳です。
 
 # 🛠️ Visual C++ Runtime Helper (Visual Support Tool)
 
@@ -49,7 +49,7 @@
 ## 💡 実践的な活用例 & トラブルシューティング（Troubleshooting）
 
 * ❓ **「プラグインフォルダに DLL ファイルが確かにあるのに、なぜ `DllNotFoundException` が発生するのでしょうか？」**
-  * Unity（Mono/Il2Cpp）や Steam のゲームを実行するときによく発生する **偽の `DllNotFoundException`（Win32 Error 126）** の仕組みと、なぜ Visual C++ ランタイム（特に 32 ビット x86）が必要なのかについての実践的な事例分析は、[**実践トラブルシューティングガイド（docs/troubleshooting-guide.md）**](docs/troubleshooting-guide.md) で詳しく確認できます。
+  * Unity（Mono/Il2Cpp）や Steam のゲームを実行するときによく発生する **偽の `DllNotFoundException`（Win32 Error 126）** の仕組みと、なぜ Visual C++ ランタイム（特に 32 ビット x86）が必要なのかについての実践的な事例分析は、[**実践トラブルシューティングガイド（docs-ja/troubleshooting-guide.md）**](docs-ja/troubleshooting-guide.md) で詳しく確認できます。
 
 ---
 

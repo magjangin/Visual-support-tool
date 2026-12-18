@@ -1,6 +1,6 @@
 [한국어](README.md) · [English](README.en.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md)
 
-> 本文是韩文 README 的翻译。链接的文档均为韩文。
+> 本文是韩文 README 的翻译。
 
 # 🛠️ Visual C++ Runtime Helper (Visual Support Tool)
 
@@ -49,7 +49,7 @@
 ## 💡 实战应用案例 & 故障排除（Troubleshooting）
 
 * ❓ **“插件文件夹里明明有 DLL 文件，为什么还会出现 `DllNotFoundException`？”**
-  * 关于运行 Unity（Mono/Il2Cpp）及 Steam 游戏时经常出现的 **虚假 `DllNotFoundException`（Win32 Error 126）** 的原理，以及为什么需要 Visual C++ 运行时（尤其是 32 位 x86）的实战案例分析，请参阅 [**实战故障排除指南（docs/troubleshooting-guide.md）**](docs/troubleshooting-guide.md)。
+  * 关于运行 Unity（Mono/Il2Cpp）及 Steam 游戏时经常出现的 **虚假 `DllNotFoundException`（Win32 Error 126）** 的原理，以及为什么需要 Visual C++ 运行时（尤其是 32 位 x86）的实战案例分析，请参阅 [**实战故障排除指南（docs-zh-CN/troubleshooting-guide.md）**](docs-zh-CN/troubleshooting-guide.md)。
 
 ---
 
