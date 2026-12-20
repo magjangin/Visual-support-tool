@@ -94,19 +94,19 @@
                     </Border>
                 </StackPanel>
 
-                <!-- 액션 툴바 -->
-                <Grid Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2" ColumnDefinitions="*,Auto" Margin="0,14,0,0" VerticalAlignment="Center">
-                    <!-- 좌측: 주요 액션 버튼 그룹 -->
-                    <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8">
+                <!-- 액션 툴바 (2단 분리 + WrapPanel로 창 축소·취소 버튼 표시 시 겹침 방지) -->
+                <StackPanel Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2" Spacing="8" Margin="0,14,0,0">
+                    <!-- 1단: 주요 일괄 작업 버튼 그룹 -->
+                    <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <Button Classes="accent" Command="{Binding InstallMissingCommand}" IsEnabled="{Binding !IsBusy}"
-                                Background="#107C41" Foreground="White" FontWeight="Bold" Padding="14,8">
+                                Background="#107C41" Foreground="White" FontWeight="Bold" Padding="14,8" Margin="0,0,8,0">
                             <StackPanel Orientation="Horizontal" Spacing="6">
                                 <TextBlock Text="⚡" />
                                 <TextBlock Text="미설치 패키지 원클릭 설치" />
                             </StackPanel>
                         </Button>
 
-                        <Button Command="{Binding DownloadAllMissingFilesCommand}" IsEnabled="{Binding !IsBusy}" Padding="12,8">
+                        <Button Command="{Binding DownloadAllMissingFilesCommand}" IsEnabled="{Binding !IsBusy}" Padding="12,8" Margin="0,0,8,0">
                             <StackPanel Orientation="Horizontal" Spacing="6">
                                 <TextBlock Text="📥" />
                                 <TextBlock Text="누락 파일 일괄 다운로드" />
@@ -114,25 +114,17 @@
                         </Button>
 
                         <Button Command="{Binding UninstallSelectedCommand}" IsEnabled="{Binding !IsBusy}"
-                                Background="#5A1E1E" Foreground="#FFD0D0" Padding="12,8">
+                                Background="#5A1E1E" Foreground="#FFD0D0" Padding="12,8" Margin="0,0,8,0">
                             <StackPanel Orientation="Horizontal" Spacing="6">
                                 <TextBlock Text="🗑️" />
                                 <TextBlock Text="선택 항목 일괄 제거" />
                             </StackPanel>
                         </Button>
 
-                        <Button Command="{Binding ScanAllCommand}" IsEnabled="{Binding !IsBusy}" Padding="10,8">
+                        <Button Command="{Binding ScanAllCommand}" IsEnabled="{Binding !IsBusy}" Padding="10,8" Margin="0,0,8,0">
                             <StackPanel Orientation="Horizontal" Spacing="6">
                                 <TextBlock Text="🔄" />
                                 <TextBlock Text="새로고침" />
-                            </StackPanel>
-                        </Button>
-
-                        <Button Click="PickPeFile_Click" IsEnabled="{Binding !IsBusy}" Padding="10,8"
-                                ToolTip.Tip="게임 .exe 또는 플러그인 .dll을 선택하거나 창에 끌어다 놓아 필요 런타임을 진단합니다">
-                            <StackPanel Orientation="Horizontal" Spacing="6">
-                                <TextBlock Text="🔎" />
-                                <TextBlock Text="DLL/EXE 검사" />
                             </StackPanel>
                         </Button>
 
@@ -143,18 +135,28 @@
                                 <TextBlock Text="취소" />
                             </StackPanel>
                         </Button>
-                    </StackPanel>
+                    </WrapPanel>
 
-                    <!-- 우측: 위치 열기 버튼들 -->
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                        <Button Content="📂 Steam 폴더 열기" Command="{Binding OpenSteamFolderCommand}" 
-                                ToolTip.Tip="{Binding SteamPath, StringFormat='{}Steam vcredist 캐시 경로: {0}'}" 
-                                Padding="12,8" />
-                        <Button Content="📁 다운로드 폴더 열기" Command="{Binding OpenDownloadFolderCommand}" 
-                                ToolTip.Tip="{Binding DownloadPath, StringFormat='{}다운로드 저장 경로: {0}'}" 
-                                Padding="12,8" />
-                    </StackPanel>
-                </Grid>
+                    <!-- 2단: 의존성 검사 및 폴더 열기 유틸리티 -->
+                    <Grid ColumnDefinitions="Auto,*,Auto" VerticalAlignment="Center">
+                        <Button Grid.Column="0" Click="PickPeFile_Click" IsEnabled="{Binding !IsBusy}" Padding="12,8"
+                                ToolTip.Tip="게임 .exe 또는 플러그인 .dll을 선택하거나 창에 끌어다 놓아 필요 런타임을 진단합니다">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <TextBlock Text="🔎" />
+                                <TextBlock Text="DLL/EXE 검사" />
+                            </StackPanel>
+                        </Button>
+
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                            <Button Content="📂 Steam 폴더 열기" Command="{Binding OpenSteamFolderCommand}"
+                                    ToolTip.Tip="{Binding SteamPath, StringFormat='{}Steam vcredist 캐시 경로: {0}'}"
+                                    Padding="12,8" />
+                            <Button Content="📁 다운로드 폴더 열기" Command="{Binding OpenDownloadFolderCommand}"
+                                    ToolTip.Tip="{Binding DownloadPath, StringFormat='{}다운로드 저장 경로: {0}'}"
+                                    Padding="12,8" />
+                        </StackPanel>
+                    </Grid>
+                </StackPanel>
             </Grid>
         </Border>
 
