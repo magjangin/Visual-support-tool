@@ -258,7 +258,7 @@ public partial class SteamFinderService
 
             try
             {
-                foreach (var file in Directory.EnumerateFiles(folder, "*.exe", SearchOption.AllDirectories))
+                foreach (var file in Directory.EnumerateFiles(folder, "*.exe", RecursiveScan))
                 {
                     var fileName = Path.GetFileName(file);
                     var parentDirName = Path.GetFileName(Path.GetDirectoryName(file) ?? string.Empty);
@@ -294,6 +294,18 @@ public partial class SteamFinderService
 
         return foundFiles;
     }
+
+    // 접근할 수 없는 하위 폴더 하나 때문에 나머지 파일까지 놓치지 않게 한다.
+    private static readonly EnumerationOptions RecursiveScan = new() { RecurseSubdirectories = true, IgnoreInaccessible = true };
+
+    /// <summary>
+    /// 준비된 설치 파일이 이미 설치된 버전보다 오래됐는지. 2005처럼 자체 압축 파일의 버전이 붙은 경우는
+    /// 주 버전이 달라 비교하지 않는다.
+    /// </summary>
+    public static bool IsOlderThanInstalled(string? localVersion, string? installedVersion)
+        => Version.TryParse(localVersion, out var local) &&
+           RegistryCheckerService.TryParseVersion(installedVersion) is { } installed &&
+           local.Major == installed.Major && local < installed;
 
     public static string? ResolveVcVersionGroup(string parentDirName, string fileName)
     {
