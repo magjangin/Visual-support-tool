@@ -12,15 +12,14 @@ public class InstallerService
 
     public Task<InstallResult> InstallAsync(Models.VcPackageInfo package, CancellationToken cancellationToken = default)
     {
-        var args = package.SilentArgs;
-        if (!string.IsNullOrWhiteSpace(package.WebInstallerSilentArgs) &&
-            !string.IsNullOrWhiteSpace(package.LocalFilePath) &&
-            Path.GetFileName(package.LocalFilePath).Contains("dxwebsetup", StringComparison.OrdinalIgnoreCase))
-        {
-            args = package.WebInstallerSilentArgs;
-        }
-        return RunInstallerAsync(package, args, "설치", cancellationToken);
+        return RunInstallerAsync(package, GetInstallArgs(package), "설치", cancellationToken);
     }
+
+    public static string GetInstallArgs(Models.VcPackageInfo package)
+        => !string.IsNullOrWhiteSpace(package.WebInstallerSilentArgs) &&
+           Path.GetFileName(package.LocalFilePath ?? string.Empty).Contains("dxwebsetup", StringComparison.OrdinalIgnoreCase)
+            ? package.WebInstallerSilentArgs
+            : package.SilentArgs;
 
     public Task<InstallResult> RepairAsync(Models.VcPackageInfo package, CancellationToken cancellationToken = default)
     {
@@ -28,7 +27,7 @@ public class InstallerService
         {
             "v14" or "2015-2022" or "2013" or "2012" => "/repair /quiet /norestart",
             "2010" => "/repair /q /norestart",
-            _ => package.SilentArgs
+            _ => GetInstallArgs(package) // 복구 스위치가 없는 구형·DirectX는 다시 설치
         };
         return RunInstallerAsync(package, repairArgs, "복구", cancellationToken);
     }
@@ -42,6 +41,13 @@ public class InstallerService
         if (string.IsNullOrWhiteSpace(package.LocalFilePath) || !File.Exists(package.LocalFilePath))
         {
             return new InstallResult(false, -1, $"{actionLabel}할 로컬 파일이 없습니다. 먼저 다운로드하거나 파일을 확인해주세요.");
+        }
+
+        // Steam 캐시·다운로드 폴더의 파일을 관리자 권한으로 실행하므로, 실행 직전에 서명을 확인한다.
+        if (package.RequiresMicrosoftSignature &&
+            !await Task.Run(() => AuthenticodeVerifier.IsMicrosoftSigned(package.LocalFilePath), cancellationToken))
+        {
+            return new InstallResult(false, -1, $"Microsoft 서명을 확인할 수 없는 파일이라 {actionLabel}하지 않았습니다. 다시 다운로드해 주세요.");
         }
 
         try
@@ -73,7 +79,7 @@ public class InstallerService
             {
                 return new InstallResult(true, exitCode, $"{actionLabel} 완료 (성공)");
             }
-            else if (exitCode == 3010)
+            else if (exitCode is 3010 or 1641)
             {
                 return new InstallResult(true, exitCode, $"{actionLabel} 완료 (시스템 재부팅 필요)");
             }
@@ -84,6 +90,10 @@ public class InstallerService
             else if (exitCode == 1602)
             {
                 return new InstallResult(false, exitCode, $"사용자에 의해 {actionLabel}이(가) 취소되었습니다.");
+            }
+            else if (exitCode == 5100)
+            {
+                return new InstallResult(false, exitCode, "이미 더 새 버전이 있거나 이 Windows에서 지원하지 않는 패키지입니다. (5100)");
             }
             else
             {

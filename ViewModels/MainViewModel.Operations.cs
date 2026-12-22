@@ -97,7 +97,7 @@ public partial class MainViewModel
                     });
                     Interlocked.Increment(ref succeeded);
                 }
-                catch (OperationCanceledException)
+                catch (OperationCanceledException) when (cts.IsCancellationRequested)
                 {
                     Dispatcher.UIThread.Post(() => pkg.StatusMessage = "취소됨");
                     throw;
@@ -181,7 +181,8 @@ public partial class MainViewModel
     {
         if (package == null || IsBusy) return;
 
-        if (!package.IsLocalFileFound)
+        // 설치된 것보다 오래된 파일로는 복구할 수 없다(번들이 1638로 거절).
+        if (!package.IsLocalFileFound || IsLocalInstallerOutdated(package))
         {
             await DownloadSingleAsync(package);
             if (!package.IsLocalFileFound) return;
@@ -226,6 +227,7 @@ public partial class MainViewModel
 
         using var cts = BeginOperation();
         int index = 0;
+        int failures = 0;
 
         try
         {
@@ -245,7 +247,7 @@ public partial class MainViewModel
                         pkg.LocalFilePath = saved;
                         pkg.IsLocalFileFound = true;
                     }
-                    catch (OperationCanceledException)
+                    catch (OperationCanceledException) when (cts.IsCancellationRequested)
                     {
                         pkg.StatusMessage = "취소됨";
                         pkg.IsProcessing = false;
@@ -255,6 +257,8 @@ public partial class MainViewModel
                     {
                         pkg.StatusMessage = $"다운로드 실패: {ex.Message}";
                         pkg.IsProcessing = false;
+                        failures++;
+                        OverallProgress = (double)index / targets.Count * 100.0;
                         continue;
                     }
                 }
@@ -264,6 +268,7 @@ public partial class MainViewModel
                     pkg.StatusMessage = "설치 중...";
                     var result = await _installer.InstallAsync(pkg, cts.Token);
                     pkg.StatusMessage = result.Message;
+                    if (!result.Success) failures++;
                 }
                 catch (OperationCanceledException)
                 {
@@ -273,6 +278,7 @@ public partial class MainViewModel
                 catch (Exception ex)
                 {
                     pkg.StatusMessage = $"설치 실패: {ex.Message}";
+                    failures++;
                 }
                 finally
                 {
@@ -283,7 +289,9 @@ public partial class MainViewModel
 
             _registryChecker.UpdatePackageInstalledStatus(Packages);
             UpdateCounts();
-            StatusText = "미설치 패키지 일괄 설치 작업이 완료되었습니다.";
+            StatusText = failures == 0
+                ? $"미설치 패키지 {targets.Count}개를 모두 설치했습니다."
+                : $"일괄 설치를 마쳤습니다. {targets.Count}개 중 {failures}개는 설치하지 못했습니다(각 행의 상태 확인).";
         }
         catch (OperationCanceledException)
         {
@@ -343,20 +351,30 @@ public partial class MainViewModel
 
         try
         {
-            // 1단계: 제거
-            package.StatusMessage = "기존 버전 제거 중...";
-            await _uninstaller.UninstallAsync(package, cts.Token);
-            _registryChecker.UpdatePackageInstalledStatus(Packages);
-
-            // 2단계: 설치 (로컬 파일 없으면 다운로드)
-            if (!package.IsLocalFileFound)
+            // 1단계: 설치 파일부터 준비한다. 먼저 지우면 다운로드가 실패했을 때 런타임이 없는 상태로 남고,
+            //        설치된 것보다 오래된 파일을 쓰면 이전 버전으로 내려간다.
+            if (!package.IsLocalFileFound || IsLocalInstallerOutdated(package))
             {
                 package.StatusMessage = "설치 파일 다운로드 중...";
-                var saved = await _downloader.DownloadPackageAsync(package, DownloadPath, null, cts.Token);
+                var saved = await _downloader.DownloadPackageAsync(package, DownloadPath, null, cts.Token, forceRedownload: true);
                 package.LocalFilePath = saved;
+                package.LocalFileVersion = Services.SteamFinderService.TryReadFileVersion(saved)?.ToString() ?? string.Empty;
                 package.IsLocalFileFound = true;
             }
 
+            // 2단계: 제거. 취소·UAC 거부면 여기서 멈추고, 지울 정보가 없거나 실패한 경우는 덮어 설치한다.
+            package.StatusMessage = "기존 버전 제거 중...";
+            var removed = await _uninstaller.UninstallAsync(package, cts.Token);
+            _registryChecker.UpdatePackageInstalledStatus(Packages);
+            UpdateCounts();
+            if (removed.Cancelled)
+            {
+                package.StatusMessage = removed.Message;
+                StatusText = $"{package.ShortTitle} {package.ArchTag}: {removed.Message}";
+                return;
+            }
+
+            // 3단계: 설치
             package.StatusMessage = "재설치 실행 중...";
             var installResult = await _installer.InstallAsync(package, cts.Token);
             package.StatusMessage = $"클린 재설치: {installResult.Message}";
@@ -382,6 +400,10 @@ public partial class MainViewModel
         }
     }
 
+    private static bool IsLocalInstallerOutdated(VcPackageInfo package)
+        => !string.IsNullOrWhiteSpace(package.DownloadUrl) &&
+           Services.SteamFinderService.IsOlderThanInstalled(package.LocalFileVersion, package.InstalledVersion);
+
     [RelayCommand]
     public async Task UninstallSelectedAsync()
     {
@@ -396,6 +418,7 @@ public partial class MainViewModel
 
         using var cts = BeginOperation();
         int completed = 0;
+        int failures = 0;
 
         try
         {
@@ -411,6 +434,7 @@ public partial class MainViewModel
                 {
                     var result = await _uninstaller.UninstallAsync(pkg, cts.Token);
                     pkg.StatusMessage = result.Message;
+                    if (!result.Success) failures++;
                 }
                 catch (OperationCanceledException)
                 {
@@ -420,6 +444,7 @@ public partial class MainViewModel
                 catch (Exception ex)
                 {
                     pkg.StatusMessage = $"제거 실패: {ex.Message}";
+                    failures++;
                 }
                 finally
                 {
@@ -430,7 +455,9 @@ public partial class MainViewModel
 
             _registryChecker.UpdatePackageInstalledStatus(Packages);
             UpdateCounts();
-            StatusText = $"선택한 {targets.Count}개 패키지 제거 작업이 완료되었습니다.";
+            StatusText = failures == 0
+                ? $"선택한 {targets.Count}개 패키지를 제거했습니다."
+                : $"선택한 {targets.Count}개 중 {failures}개는 제거하지 못했습니다(각 행의 상태 확인).";
         }
         catch (OperationCanceledException)
         {

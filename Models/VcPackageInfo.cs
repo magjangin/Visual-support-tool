@@ -55,7 +55,7 @@ public partial class VcPackageInfo : ObservableObject
     private string _installedVersion = string.Empty;
 
     [ObservableProperty]
-    private bool _isSelected = true;
+    private bool _isSelected; // 체크 항목을 쓰는 버튼이 "일괄 제거"뿐이라 처음에는 비워 둔다
 
     [ObservableProperty]
     private bool _isProcessing;

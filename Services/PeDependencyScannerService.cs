@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection.PortableExecutable;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace VisualSupportTool.Services;
 
@@ -17,8 +18,24 @@ public sealed record PeScanResult(
 /// <summary>
 /// PE(.exe/.dll) 파일의 헤더와 Import Table을 파싱하여 필요한 Visual C++ 및 게임 런타임 종속성을 진단합니다.
 /// </summary>
-public class PeDependencyScannerService
+public partial class PeDependencyScannerService
 {
+    private static readonly Dictionary<string, string> VcGroupByToolset = new()
+    {
+        ["140"] = "v14", ["120"] = "2013", ["110"] = "2012", ["100"] = "2010", ["90"] = "2008", ["80"] = "2005"
+    };
+
+    // 재배포 패키지에 들어 있는 DLL. 디버그판(…D.dll)은 재배포 패키지로 해결되지 않으므로 잡지 않는다.
+    [GeneratedRegex(@"^(?:VCRUNTIME|MSVCR|MSVCP|MSVCM|CONCRT|VCCORLIB|VCOMP|VCAMP|ATL|MFCM?)(140|120|110|100|90|80)(?:U|_\w+)?\.DLL$")]
+    private static partial Regex VcRuntimeRegex();
+
+    [GeneratedRegex(@"^(?:VCRUNTIME|MSVCR|MSVCP|CONCRT|VCOMP|MFC)(?:140|120|110|100|90|80)(?:_\w+?)?U?D\.DLL$")]
+    private static partial Regex DebugVcRuntimeRegex();
+
+    // XAUDIO2_8/2_9, D3DCOMPILER_46/47, XINPUT1_4는 Windows에 들어 있어 이 패키지가 필요 없다.
+    [GeneratedRegex(@"^(?:D3DX(?:9|10|11)_\d+|D3DCSX_\d+|D3DCOMPILER_(?:3[3-9]|4[0-3])|XINPUT1_[1-3]|XAUDIO2_[0-7]|X3DAUDIO1_\d|XACTENGINE\d_\d+|XAPOFX1_\d)\.DLL$")]
+    private static partial Regex DirectXJun2010Regex();
+
     public PeScanResult ScanFile(string filePath)
     {
         if (string.IsNullOrWhiteSpace(filePath) || !File.Exists(filePath))
@@ -45,67 +62,22 @@ public class PeDependencyScannerService
 
         foreach (var dll in importedDlls)
         {
-            var upper = dll.ToUpperInvariant();
-
-            // VC++ v14 (2015-2026+)
-            if (upper.StartsWith("VCRUNTIME140", StringComparison.Ordinal) ||
-                upper.StartsWith("MSVCP140", StringComparison.Ordinal) ||
-                upper.StartsWith("CONCRT140", StringComparison.Ordinal) ||
-                upper.StartsWith("MFC140", StringComparison.Ordinal) ||
-                upper == "ATL140.DLL" ||
-                upper == "VCCORLIB140.DLL")
+            switch (ResolvePackageGroup(dll))
             {
-                requiredVcKeys.Add($"v14_{archSuffix}");
-            }
-            // VC++ 2013 (v120)
-            else if (upper.StartsWith("MSVCR120", StringComparison.Ordinal) ||
-                     upper.StartsWith("MSVCP120", StringComparison.Ordinal) ||
-                     upper.StartsWith("MFC120", StringComparison.Ordinal))
-            {
-                requiredVcKeys.Add($"2013_{archSuffix}");
-            }
-            // VC++ 2012 (v110)
-            else if (upper.StartsWith("MSVCR110", StringComparison.Ordinal) ||
-                     upper.StartsWith("MSVCP110", StringComparison.Ordinal) ||
-                     upper.StartsWith("MFC110", StringComparison.Ordinal))
-            {
-                requiredVcKeys.Add($"2012_{archSuffix}");
-            }
-            // VC++ 2010 (v100)
-            else if (upper.StartsWith("MSVCR100", StringComparison.Ordinal) ||
-                     upper.StartsWith("MSVCP100", StringComparison.Ordinal) ||
-                     upper.StartsWith("MFC100", StringComparison.Ordinal))
-            {
-                requiredVcKeys.Add($"2010_{archSuffix}");
-            }
-            // VC++ 2008 (v90)
-            else if (upper.StartsWith("MSVCR90", StringComparison.Ordinal) ||
-                     upper.StartsWith("MSVCP90", StringComparison.Ordinal) ||
-                     upper.StartsWith("MFC90", StringComparison.Ordinal))
-            {
-                requiredVcKeys.Add($"2008_{archSuffix}");
-            }
-            // VC++ 2005 (v80)
-            else if (upper.StartsWith("MSVCR80", StringComparison.Ordinal) ||
-                     upper.StartsWith("MSVCP80", StringComparison.Ordinal) ||
-                     upper.StartsWith("MFC80", StringComparison.Ordinal))
-            {
-                requiredVcKeys.Add($"2005_{archSuffix}");
-            }
-            // DirectX End-User Runtime (June 2010)
-            else if (upper.StartsWith("D3DX9_", StringComparison.Ordinal) ||
-                     upper.StartsWith("D3DX10_", StringComparison.Ordinal) ||
-                     upper.StartsWith("D3DX11_", StringComparison.Ordinal) ||
-                     upper == "XINPUT1_3.DLL" ||
-                     upper.StartsWith("XAUDIO2_", StringComparison.Ordinal))
-            {
-                requiredVcKeys.Add("directx_jun2010");
-                extraHints.Add($"DirectX End-User Runtime ({dll})");
-            }
-            else if (upper == "OPENAL32.DLL")
-            {
-                requiredVcKeys.Add("openal_2");
-                extraHints.Add("OpenAL (OpenAL32.dll)");
+                case "directx_jun2010":
+                    requiredVcKeys.Add("directx_jun2010");
+                    extraHints.Add($"DirectX End-User Runtime ({dll})");
+                    break;
+                case "openal_2":
+                    requiredVcKeys.Add("openal_2");
+                    extraHints.Add("OpenAL (OpenAL32.dll)");
+                    break;
+                case { } group:
+                    requiredVcKeys.Add($"{group}_{archSuffix}");
+                    break;
+                case null when DebugVcRuntimeRegex().IsMatch(dll.ToUpperInvariant()):
+                    extraHints.Add($"디버그 런타임 {dll} (개발용 빌드라 재배포 패키지로는 해결되지 않음)");
+                    break;
             }
         }
 
@@ -115,6 +87,16 @@ public class PeDependencyScannerService
             importedDlls.OrderBy(d => d, StringComparer.OrdinalIgnoreCase).ToList(),
             requiredVcKeys.ToList(),
             extraHints.OrderBy(h => h, StringComparer.OrdinalIgnoreCase).ToList());
+    }
+
+    /// <summary>DLL 이름이 속한 패키지(v14, 2013 …, directx_jun2010, openal_2). 해당 없으면 null.</summary>
+    public static string? ResolvePackageGroup(string dllName)
+    {
+        var upper = dllName.ToUpperInvariant();
+        var vc = VcRuntimeRegex().Match(upper);
+        if (vc.Success) return VcGroupByToolset[vc.Groups[1].Value];
+        if (DirectXJun2010Regex().IsMatch(upper)) return "directx_jun2010";
+        return upper == "OPENAL32.DLL" ? "openal_2" : null;
     }
 
     private static List<string> ReadImportedDllNames(PEReader peReader, DirectoryEntry importDirectory)

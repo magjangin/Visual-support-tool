@@ -6,7 +6,7 @@
 
 ## 1. 프로젝트 개요 및 범위
 
-- **무엇인가:** Visual C++ 런타임 헬퍼(Avalonia `12.2.1`, `net10.0-windows`, 현재 버전 `0.2.0`).
+- **무엇인가:** Visual C++ 런타임 헬퍼(Avalonia `12.2.2`, `net10.0-windows`, 현재 버전 `0.2.0`).
   - 설치된 VC++ 재배포 패키지(2005~v14/2026+) 및 DirectX Jun2010·OpenAL 2.0 점검
   - PE(`.exe`/`.dll`) 의존성 진단
   - Steam `_CommonRedist` 동적 연도/`FileVersion` 최신 선택
@@ -30,6 +30,9 @@
 
 - `README.md:27` — 비트 Windows 환경에서 수많은 스팀/인디/모딩 툴이 32비트 바이너리를 요구한다는 점을 반영하여, 누락된 핵심 런타임을 안내하고 원클릭 해결을 유도합니다.
 - `Services\SystemAdvisorService.cs:98` — 64비트 OS에서 x86 런타임의 중요성 강조
+- **클린 재설치 순서:** 설치 파일을 먼저 준비하고 → 제거하고 → 설치한다. 먼저 지우면 내려받기에 실패했을 때 런타임이 없는 PC가 남는다. 제거를 취소하면 설치도 하지 않는다.
+- **제거 대상 선택:** 레지스트리의 Package Cache 번들을 먼저 실행하고, 번들이 이미 지운 MSI는 건너뛴다. Debug Runtime·Designtime·컴파일러처럼 Visual Studio가 설치한 항목은 재배포 패키지가 아니므로 건드리지 않는다(`IsRedistributableName`).
+- **목록의 체크박스는 기본으로 꺼 둔다.** 체크를 쓰는 버튼이 "선택 항목 일괄 제거"뿐이라, 켜져 있으면 한 번 눌러 전부 지우게 된다.
 
 ## 3. 주요 소스 파일 구성 (큰 순)
 
@@ -39,6 +42,7 @@
 - `Services\RegistryCheckerService.cs`
 - `Services\SystemAdvisorService.cs`
 - `Services\UninstallerService.cs`
+- `Services\AuthenticodeVerifier.cs`
 - `Services\InstallerService.cs`
 - `Services\DownloaderService.cs`
 - `Models\VcPackageInfo.cs`

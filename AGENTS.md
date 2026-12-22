@@ -1,8 +1,8 @@
 # Visual support tool (AGENTS.md)
 
-Visual C++ 런타임 헬퍼 데스크톱 앱(Avalonia `12.2.1`, `.NET net10.0-windows`, 버전 `0.2.0`)이다.
+Visual C++ 런타임 헬퍼 데스크톱 앱(Avalonia `12.2.2`, `.NET net10.0-windows`, 버전 `0.2.0`)이다.
 설치된 VC++ 재배포 패키지(2005~v14/2026+)와 DirectX Jun2010·OpenAL 2.0 점검, PE(`.exe`/`.dll`) 의존성 진단, Steam `_CommonRedist` 최신 선택, 서명 검증 다운로드(`aka.ms/vc14/...`) 및 설치/복구/제거를 지원한다.
-게임 모드가 아닌 독립 앱이며, xUnit 단위 테스트 17개 통과(인수인계 문서 작성일 `2026-11-15` 기준 인게임 재검증은 미실시).
+게임 모드가 아닌 독립 앱이며, xUnit 단위 테스트 43개 통과(2026-12-22). 창 표시와 이 PC의 설치 상태 진단은 확인했고, **실제 설치·제거는 실행해 보지 않았다**.
 
 ## 핵심 불변 규칙 (Always-On Invariants)
 
@@ -11,7 +11,9 @@ Visual C++ 런타임 헬퍼 데스크톱 앱(Avalonia `12.2.1`, `.NET net10.0-wi
 3. **Windows 11 OS 판별 보정 유지:** 레지스트리 `ProductName`이 `"Windows 10"`으로 남는 호환성 문제 때문에 `Services\SystemAdvisorService.cs:48`의 빌드 번호 보정 로직을 제거하지 않는다.
 4. **Avalonia 초기화 순서 준수:** `Program.cs:8` 이전에는 Avalonia·서드파티 API를 호출하지 않으며, `Program.cs:15`의 비주얼 디자이너용 설정을 제거하지 않는다.
 5. **실패 이력·주의 문장 사전 확인:** 동일한 시행착오를 피하기 위해 작업 전 `docs/handover/dead-ends-and-gotchas.md`에 기록된 파일:줄을 먼저 확인한다.
-6. **실측/미확인 구분 유지:** 인게임·실환경 동작을 새로 확인하면 기존 **미확인** 항목을 실측 내용으로 갱신한다.
+6. **서명은 이름이 아니라 유효성으로 확인:** 설치 파일은 `Services\AuthenticodeVerifier.cs`(WinVerifyTrust)로 내려받은 직후와 실행 직전에 검증한다. 서명자 이름만 읽는 방식으로 되돌리지 않는다.
+7. **제거는 종료 코드로 판단:** `UninstallerService`는 성공·실패·취소를 구분해 돌려준다. 프로세스를 띄웠다는 것만으로 "제거 완료"라고 하지 않는다.
+8. **실측/미확인 구분 유지:** 인게임·실환경 동작을 새로 확인하면 기존 **미확인** 항목을 실측 내용으로 갱신한다.
 
 ## 빌드 · 테스트 · 실행
 
@@ -22,7 +24,7 @@ dotnet test "VisualSupportTool.Tests\VisualSupportTool.Tests.csproj" -c Release
 ```
 
 - **앱 프로젝트:** `VisualSupportTool.csproj` (`net10.0-windows`, SDK 스타일)
-- **테스트 프로젝트:** `VisualSupportTool.Tests\VisualSupportTool.Tests.csproj` (xUnit 17개 테스트 통과)
+- **테스트 프로젝트:** `VisualSupportTool.Tests\VisualSupportTool.Tests.csproj` (xUnit 43개 테스트 통과)
 - **단일 EXE 배포:** `publish\VisualSupportTool.exe` (`win-x64`, `PublishSingleFile=true`, `IncludeNativeLibrariesForSelfExtract=true`)
 
 ## 상세 문서 라우팅 (docs/handover/)

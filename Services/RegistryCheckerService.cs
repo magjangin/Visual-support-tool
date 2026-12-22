@@ -46,7 +46,7 @@ public partial class RegistryCheckerService
                         var displayName = subKey.GetValue("DisplayName") as string;
                         if (string.IsNullOrWhiteSpace(displayName)) continue;
 
-                        if (displayName.Contains("Visual C++", StringComparison.OrdinalIgnoreCase))
+                        if (IsRedistributableName(displayName))
                         {
                             var version = subKey.GetValue("DisplayVersion") as string ?? string.Empty;
                             var uninstallString = subKey.GetValue("UninstallString") as string;
@@ -71,6 +71,17 @@ public partial class RegistryCheckerService
 
         return result;
     }
+
+    /// <summary>
+    /// 재배포 패키지와 그 구성 요소만 고른다. Visual Studio가 까는 Debug Runtime·Designtime 등을 섞으면
+    /// 재배포 패키지가 없는데 있다고 보이고, "제거"가 개발 도구까지 지운다.
+    /// </summary>
+    public static bool IsRedistributableName(string displayName)
+        => displayName.Contains("Visual C++", StringComparison.OrdinalIgnoreCase) &&
+           !NonRedistributableMarkers.Any(m => displayName.Contains(m, StringComparison.OrdinalIgnoreCase));
+
+    private static readonly string[] NonRedistributableMarkers =
+        ["Debug", "Designtime", "IntelliSense", "Compiler", "Build Tools", "Cross", "SDK", "Express"];
 
     public void UpdatePackageInstalledStatus(IEnumerable<Models.VcPackageInfo> packages)
     {
@@ -101,7 +112,7 @@ public partial class RegistryCheckerService
                 continue;
             }
 
-            var matches = FindMatchingInstalls(pkg, installedList);
+            var matches = FindMatchingInstalls(pkg, installedList).Where(m => IsRedistributableName(m.DisplayName)).ToList();
 
             if (matches.Count > 0)
             {
@@ -127,7 +138,9 @@ public partial class RegistryCheckerService
                     if (!string.IsNullOrWhiteSpace(cmd) && seenCommands.Add(cmd))
                         pkg.UninstallCommands.Add(cmd);
 
-                    if (m.KeyName.StartsWith('{') && m.KeyName.EndsWith('}') && seenGuids.Add(m.KeyName))
+                    // 번들(exe) 항목의 GUID는 MSI 제품 코드가 아니라 msiexec로 지울 수 없다.
+                    if (UninstallerService.GetBundleExePath(cmd) is null &&
+                        m.KeyName.StartsWith('{') && m.KeyName.EndsWith('}') && seenGuids.Add(m.KeyName))
                     {
                         pkg.InstalledGuids.Add(m.KeyName);
                     }

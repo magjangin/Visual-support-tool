@@ -2,7 +2,6 @@ using System;
 using System.IO;
 using System.Net.Http;
 using System.Security.Cryptography;
-using System.Security.Cryptography.X509Certificates;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -45,7 +44,7 @@ public class DownloaderService
         if (!forceRedownload && await Task.Run(() =>
             File.Exists(destinationFile) &&
             new FileInfo(destinationFile).Length > 1024 * 100 &&
-            (!package.RequiresMicrosoftSignature || IsMicrosoftSigned(destinationFile)), cancellationToken))
+            (!package.RequiresMicrosoftSignature || AuthenticodeVerifier.IsMicrosoftSigned(destinationFile)), cancellationToken))
         {
             progress?.Report(100.0);
             return destinationFile;
@@ -84,7 +83,7 @@ public class DownloaderService
                 }
             }
 
-            if (package.RequiresMicrosoftSignature && !IsMicrosoftSigned(partFile))
+            if (package.RequiresMicrosoftSignature && !AuthenticodeVerifier.IsMicrosoftSigned(partFile))
             {
                 throw new CryptographicException("다운로드된 파일의 Microsoft 디지털 서명 검증에 실패했습니다.");
             }
@@ -97,22 +96,6 @@ public class DownloaderService
         {
             TryDeleteFile(partFile);
             throw;
-        }
-    }
-
-    public static bool IsMicrosoftSigned(string filePath)
-    {
-        try
-        {
-#pragma warning disable SYSLIB0057 // CreateFromSignedFile is the standard Authenticode signer check on Windows
-            using var signedCert = X509Certificate.CreateFromSignedFile(filePath);
-            using var cert = new X509Certificate2(signedCert);
-#pragma warning restore SYSLIB0057
-            return cert.Subject.Contains("Microsoft", StringComparison.OrdinalIgnoreCase);
-        }
-        catch
-        {
-            return false;
         }
     }
 
