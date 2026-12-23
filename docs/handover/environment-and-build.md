@@ -5,7 +5,7 @@
 ## 1. 프로젝트 및 런타임 구성
 
 - **UI 프레임워크:** Avalonia `12.2.2`
-- **앱 버전:** `0.2.0`
+- **앱 버전:** `0.2.1`
 - **메인 프로젝트:** `VisualSupportTool.csproj` — 타깃 프레임워크 `net10.0-windows` (SDK 스타일)
 - **단위 테스트 프로젝트:** `VisualSupportTool.Tests\VisualSupportTool.Tests.csproj` (xUnit 43개 테스트 통과, `SafetyTests.cs`는 서명·제거·PE 매핑 검증)
 
