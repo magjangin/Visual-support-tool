@@ -1,6 +1,6 @@
 # Visual support tool (AGENTS.md)
 
-Visual C++ 런타임 헬퍼 데스크톱 앱(Avalonia `12.2.2`, `.NET net10.0-windows`, 버전 `0.2.2`)이다.
+Visual C++ 런타임 헬퍼 데스크톱 앱(Avalonia `12.2.2`, `.NET net10.0-windows`, 버전 `0.2.3`)이다.
 설치된 VC++ 재배포 패키지(2005~v14/2026+)와 DirectX Jun2010·OpenAL 2.0 점검, PE(`.exe`/`.dll`) 의존성 진단, Steam `_CommonRedist` 최신 선택, 서명 검증 다운로드(`aka.ms/vc14/...`) 및 설치/복구/제거를 지원한다.
 게임 모드가 아닌 독립 앱이며, xUnit 단위 테스트 43개 통과(2026-12-22). 창 표시와 이 PC의 설치 상태 진단은 확인했고, **실제 설치·제거는 실행해 보지 않았다**.
 

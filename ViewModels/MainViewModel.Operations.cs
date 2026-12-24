@@ -104,7 +104,7 @@ public partial class MainViewModel
                 }
                 catch (Exception ex)
                 {
-                    Dispatcher.UIThread.Post(() => pkg.StatusMessage = $"다운로드 실패: {ex.Message}");
+                    Dispatcher.UIThread.Post(() => pkg.StatusMessage = $"다운로드 실패: {ErrorText.Of(ex)}");
                 }
                 finally
                 {
@@ -245,6 +245,7 @@ public partial class MainViewModel
                     {
                         var saved = await _downloader.DownloadPackageAsync(pkg, DownloadPath, null, cts.Token);
                         pkg.LocalFilePath = saved;
+                        pkg.LocalFileVersion = Services.SteamFinderService.TryReadFileVersion(saved)?.ToString() ?? string.Empty;
                         pkg.IsLocalFileFound = true;
                     }
                     catch (OperationCanceledException) when (cts.IsCancellationRequested)
@@ -255,7 +256,7 @@ public partial class MainViewModel
                     }
                     catch (Exception ex)
                     {
-                        pkg.StatusMessage = $"다운로드 실패: {ex.Message}";
+                        pkg.StatusMessage = $"다운로드 실패: {ErrorText.Of(ex)}";
                         pkg.IsProcessing = false;
                         failures++;
                         OverallProgress = (double)index / targets.Count * 100.0;
@@ -383,15 +384,15 @@ public partial class MainViewModel
             _registryChecker.UpdatePackageInstalledStatus(Packages);
             UpdateCounts();
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cts.IsCancellationRequested)
         {
             package.StatusMessage = "취소됨";
             StatusText = "클린 재설치 작업이 취소되었습니다.";
         }
         catch (Exception ex)
         {
-            package.StatusMessage = $"클린 재설치 오류: {ex.Message}";
-            StatusText = $"클린 재설치 실패: {ex.Message}";
+            package.StatusMessage = $"클린 재설치 오류: {ErrorText.Of(ex)}";
+            StatusText = $"클린 재설치 실패: {ErrorText.Of(ex)}";
         }
         finally
         {

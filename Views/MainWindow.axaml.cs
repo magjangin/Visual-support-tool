@@ -41,18 +41,25 @@ public partial class MainWindow : Window
             return;
         }
 
-        var files = e.DataTransfer.TryGetFiles();
-        var target = files?
-            .Select(f => f.TryGetLocalPath())
-            .FirstOrDefault(p =>
-                !string.IsNullOrEmpty(p) &&
-                File.Exists(p) &&
-                (p.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ||
-                 p.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)));
-
-        if (!string.IsNullOrEmpty(target))
+        try
         {
-            await vm.AnalyzePeFileAsync(target);
+            var files = e.DataTransfer.TryGetFiles();
+            var target = files?
+                .Select(f => f.TryGetLocalPath())
+                .FirstOrDefault(p =>
+                    !string.IsNullOrEmpty(p) &&
+                    File.Exists(p) &&
+                    (p.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ||
+                     p.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)));
+
+            if (!string.IsNullOrEmpty(target))
+            {
+                await vm.AnalyzePeFileAsync(target);
+            }
+        }
+        catch (Exception ex)
+        {
+            vm.StatusText = $"드롭 파일 처리 오류: {ex.Message}";
         }
     }
 
