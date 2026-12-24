@@ -6,7 +6,7 @@
 
 ## 1. 프로젝트 개요 및 범위
 
-- **무엇인가:** Visual C++ 런타임 헬퍼(Avalonia `12.2.2`, `net10.0-windows`, 현재 버전 `0.2.1`).
+- **무엇인가:** Visual C++ 런타임 헬퍼(Avalonia `12.2.2`, `net10.0-windows`, 현재 버전 `0.2.2`).
   - 설치된 VC++ 재배포 패키지(2005~v14/2026+) 및 DirectX Jun2010·OpenAL 2.0 점검
   - PE(`.exe`/`.dll`) 의존성 진단
   - Steam `_CommonRedist` 동적 연도/`FileVersion` 최신 선택

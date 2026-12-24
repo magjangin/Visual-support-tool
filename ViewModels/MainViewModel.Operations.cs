@@ -32,15 +32,15 @@ public partial class MainViewModel
             StatusText = $"{package.ShortTitle} {package.ArchTag} 최신 다운로드 완료";
             UpdateCounts();
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cts.IsCancellationRequested)
         {
             package.StatusMessage = "다운로드 취소됨";
             StatusText = "다운로드가 취소되었습니다.";
         }
         catch (Exception ex)
         {
-            package.StatusMessage = $"다운로드 실패: {ex.Message}";
-            StatusText = $"다운로드 오류: {ex.Message}";
+            package.StatusMessage = $"다운로드 실패: {ErrorText.Of(ex)}";
+            StatusText = $"다운로드 오류: {ErrorText.Of(ex)}";
         }
         finally
         {

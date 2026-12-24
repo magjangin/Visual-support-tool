@@ -1,6 +1,6 @@
 # Visual support tool (AGENTS.md)
 
-Visual C++ 런타임 헬퍼 데스크톱 앱(Avalonia `12.2.2`, `.NET net10.0-windows`, 버전 `0.2.1`)이다.
+Visual C++ 런타임 헬퍼 데스크톱 앱(Avalonia `12.2.2`, `.NET net10.0-windows`, 버전 `0.2.2`)이다.
 설치된 VC++ 재배포 패키지(2005~v14/2026+)와 DirectX Jun2010·OpenAL 2.0 점검, PE(`.exe`/`.dll`) 의존성 진단, Steam `_CommonRedist` 최신 선택, 서명 검증 다운로드(`aka.ms/vc14/...`) 및 설치/복구/제거를 지원한다.
 게임 모드가 아닌 독립 앱이며, xUnit 단위 테스트 43개 통과(2026-12-22). 창 표시와 이 PC의 설치 상태 진단은 확인했고, **실제 설치·제거는 실행해 보지 않았다**.
 
@@ -43,3 +43,8 @@ dotnet test "VisualSupportTool.Tests\VisualSupportTool.Tests.csproj" -c Release
 - `Styles/Hwa.axaml`은 도구 31곳이 함께 쓰는 공통 모양이다(버튼·탭 크기, 카드, 순서 번호, 빈 목록 안내). **이 저장소에서만 고치지 말 것.** 이 도구에만 필요한 모양은 `App.axaml`이나 화면 파일에 둔다. 강조색과 바탕색은 `App.axaml`의 `FluentTheme.Palettes`에 있다.
 - 빈 목록에는 다음에 할 일을 적는다(`StackPanel Classes="empty"`). 목록 항목 수 바인딩은 `IsVisible="{Binding !#목록이름.ItemCount}"`.
 - 화면 확인은 Avalonia.Headless로 실제 앱을 창 없이 띄워 그림으로 뽑아서 했다(어두운 테마). 마우스로 직접 눌러 보는 실기는 하지 않았다.
+
+## 취소와 시간 초과 구분 (2026-12-24)
+
+- `HttpClient`의 응답 시간 초과도 `OperationCanceledException`(`TaskCanceledException`)으로 온다. 그대로 잡으면 사용자가 누르지도 않은 "취소"로 알리게 된다.
+- 그래서 취소는 `catch (OperationCanceledException) when (토큰.IsCancellationRequested)`로만 잡고, 나머지는 일반 `catch`에서 `ErrorText.Of(ex)`로 알린다(`ViewModels/ErrorText.cs`).
