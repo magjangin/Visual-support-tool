@@ -12,7 +12,7 @@ namespace VisualSupportTool.Services;
 [SupportedOSPlatform("windows")]
 public partial class RegistryCheckerService
 {
-    [GeneratedRegex(@"20\d{2}")]
+    [GeneratedRegex(@"20[0-9]{2}", RegexOptions.CultureInvariant)]
     private static partial Regex YearRegex();
     public record InstalledVcEntry(
         string DisplayName,

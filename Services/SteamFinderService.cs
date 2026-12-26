@@ -10,10 +10,10 @@ namespace VisualSupportTool.Services;
 
 public partial class SteamFinderService
 {
-    [GeneratedRegex(@"20\d{2}")]
+    [GeneratedRegex(@"20[0-9]{2}", RegexOptions.CultureInvariant)]
     private static partial Regex YearRegex();
 
-    [GeneratedRegex(@"""path""\s+""([^""]+)""", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"""path""\s+""([^""]+)""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex VdfPathRegex();
     private static readonly string[] KnownDefaultPaths =
     [
@@ -135,7 +135,7 @@ public partial class SteamFinderService
 
         if (!string.IsNullOrWhiteSpace(customPath) && Directory.Exists(customPath))
         {
-            var full = Path.GetFullPath(customPath).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            var full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(customPath));
             if (full.EndsWith("vcredist", StringComparison.OrdinalIgnoreCase))
             {
                 var parent = Path.GetDirectoryName(full);

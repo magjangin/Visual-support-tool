@@ -26,14 +26,14 @@ public partial class PeDependencyScannerService
     };
 
     // 재배포 패키지에 들어 있는 DLL. 디버그판(…D.dll)은 재배포 패키지로 해결되지 않으므로 잡지 않는다.
-    [GeneratedRegex(@"^(?:VCRUNTIME|MSVCR|MSVCP|MSVCM|CONCRT|VCCORLIB|VCOMP|VCAMP|ATL|MFCM?)(140|120|110|100|90|80)(?:U|_\w+)?\.DLL$")]
+    [GeneratedRegex(@"^(?:VCRUNTIME|MSVCR|MSVCP|MSVCM|CONCRT|VCCORLIB|VCOMP|VCAMP|ATL|MFCM?)(140|120|110|100|90|80)(?:U|_\w+)?\.DLL$", RegexOptions.CultureInvariant)]
     private static partial Regex VcRuntimeRegex();
 
-    [GeneratedRegex(@"^(?:VCRUNTIME|MSVCR|MSVCP|CONCRT|VCOMP|MFC)(?:140|120|110|100|90|80)(?:_\w+?)?U?D\.DLL$")]
+    [GeneratedRegex(@"^(?:VCRUNTIME|MSVCR|MSVCP|CONCRT|VCOMP|MFC)(?:140|120|110|100|90|80)(?:_\w+?)?U?D\.DLL$", RegexOptions.CultureInvariant)]
     private static partial Regex DebugVcRuntimeRegex();
 
     // XAUDIO2_8/2_9, D3DCOMPILER_46/47, XINPUT1_4는 Windows에 들어 있어 이 패키지가 필요 없다.
-    [GeneratedRegex(@"^(?:D3DX(?:9|10|11)_\d+|D3DCSX_\d+|D3DCOMPILER_(?:3[3-9]|4[0-3])|XINPUT1_[1-3]|XAUDIO2_[0-7]|X3DAUDIO1_\d|XACTENGINE\d_\d+|XAPOFX1_\d)\.DLL$")]
+    [GeneratedRegex(@"^(?:D3DX(?:9|10|11)_[0-9]+|D3DCSX_[0-9]+|D3DCOMPILER_(?:3[3-9]|4[0-3])|XINPUT1_[1-3]|XAUDIO2_[0-7]|X3DAUDIO1_[0-9]|XACTENGINE[0-9]_[0-9]+|XAPOFX1_[0-9])\.DLL$", RegexOptions.CultureInvariant)]
     private static partial Regex DirectXJun2010Regex();
 
     public PeScanResult ScanFile(string filePath)

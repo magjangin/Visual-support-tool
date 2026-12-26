@@ -15,7 +15,7 @@ public partial class UninstallerService
     /// <param name="Cancelled">사용자가 취소했거나 UAC를 거부함. 이어지는 단계(재설치)를 멈춰야 한다.</param>
     public record UninstallResult(bool Success, string Message, bool Cancelled = false);
 
-    [GeneratedRegex(@"^""?([^""]+\.exe)""?\s*(.*)$", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^""?([^""]+\.exe)""?\s*(.*)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex ExeCommandRegex();
 
     private readonly Func<string, string, CancellationToken, Task<int>> _run;
