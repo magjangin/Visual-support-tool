@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -92,26 +93,26 @@ public partial class SteamFinderService
     {
         var redistPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        if (!string.IsNullOrWhiteSpace(customPath))
+        if (!string.IsNullOrWhiteSpace(customPath) && Directory.Exists(customPath))
         {
-            if (Directory.Exists(customPath))
+            var full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(customPath));
+            var folderName = Path.GetFileName(full);
+
+            // 사용자가 vcredist 폴더 자체를 주었을 경우 (예: ...\vcredist 또는 ...\vcredist\)
+            if (folderName.Equals("vcredist", StringComparison.OrdinalIgnoreCase))
             {
-                // 사용자가 vcredist 폴더 자체를 주었을 경우
-                if (customPath.EndsWith("vcredist", StringComparison.OrdinalIgnoreCase))
+                redistPaths.Add(full);
+            }
+            else
+            {
+                var subRedist = Path.Combine(full, "steamapps", "common", "Steamworks Shared", "_CommonRedist", "vcredist");
+                if (Directory.Exists(subRedist))
                 {
-                    redistPaths.Add(customPath);
+                    redistPaths.Add(subRedist);
                 }
                 else
                 {
-                    var subRedist = Path.Combine(customPath, "steamapps", "common", "Steamworks Shared", "_CommonRedist", "vcredist");
-                    if (Directory.Exists(subRedist))
-                    {
-                        redistPaths.Add(subRedist);
-                    }
-                    else
-                    {
-                        redistPaths.Add(customPath);
-                    }
+                    redistPaths.Add(full);
                 }
             }
         }
@@ -136,13 +137,14 @@ public partial class SteamFinderService
         if (!string.IsNullOrWhiteSpace(customPath) && Directory.Exists(customPath))
         {
             var full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(customPath));
-            if (full.EndsWith("vcredist", StringComparison.OrdinalIgnoreCase))
+            var folderName = Path.GetFileName(full);
+            if (folderName.Equals("vcredist", StringComparison.OrdinalIgnoreCase))
             {
                 var parent = Path.GetDirectoryName(full);
                 if (!string.IsNullOrEmpty(parent) && Directory.Exists(parent))
                     roots.Add(parent);
             }
-            else if (full.EndsWith("_CommonRedist", StringComparison.OrdinalIgnoreCase))
+            else if (folderName.Equals("_CommonRedist", StringComparison.OrdinalIgnoreCase))
             {
                 roots.Add(full);
             }
@@ -319,7 +321,7 @@ public partial class SteamFinderService
         if (!yearMatch.Success)
             yearMatch = YearRegex().Match(fileName);
 
-        if (yearMatch.Success && int.TryParse(yearMatch.Value, out int yearNum))
+        if (yearMatch.Success && int.TryParse(yearMatch.Value, NumberStyles.None, CultureInfo.InvariantCulture, out int yearNum))
         {
             // 2015 이상(2015, 2017, 2019, 2022, 2026, 2027...)은 모두 ABI 호환 v14 런타임 계열로 통합
             return yearNum >= 2015 ? "v14" : yearMatch.Value;

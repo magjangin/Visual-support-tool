@@ -64,6 +64,7 @@ public partial class MainViewModel
         using var cts = BeginOperation();
         int completed = 0;
         int succeeded = 0;
+        int finished = 0;
 
         try
         {
@@ -114,18 +115,23 @@ public partial class MainViewModel
                     {
                         pkg.IsProcessing = false;
                         OverallProgress = (double)done / targets.Count * 100.0;
-                        StatusText = $"[{done}/{targets.Count}] 다운로드 진행 중...";
+                        if (Volatile.Read(ref finished) == 0 && done < targets.Count)
+                        {
+                            StatusText = $"[{done}/{targets.Count}] 다운로드 진행 중...";
+                        }
                     });
                 }
             });
 
             await Task.WhenAll(tasks);
 
+            Volatile.Write(ref finished, 1);
             UpdateCounts();
             StatusText = $"총 {targets.Count}개 중 {succeeded}개 다운로드 완료되었습니다.";
         }
         catch (OperationCanceledException)
         {
+            Volatile.Write(ref finished, 1);
             foreach (var pkg in targets.Where(p => p.IsProcessing))
             {
                 pkg.IsProcessing = false;
@@ -136,6 +142,7 @@ public partial class MainViewModel
         }
         finally
         {
+            Volatile.Write(ref finished, 1);
             EndOperation(cts);
         }
     }

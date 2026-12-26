@@ -86,7 +86,7 @@
 
 ### 요구 사항
 * Windows 10 (1809 이상) 또는 Windows 11
-* [.NET 8.0 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) 이상 (소스 빌드 시)
+* [.NET 10.0 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) 이상 (소스 빌드 시)
 
 ### 빌드 및 실행
 ```powershell

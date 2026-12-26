@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
@@ -46,7 +47,7 @@ public class SystemAdvisorService
                 if (ubrVal != null) ubr = ubrVal.ToString() ?? "";
 
                 // Windows 11은 레지스트리 ProductName에 호환성 문제로 "Windows 10"으로 남아있는 경우가 많으므로 빌드 번호로 보정
-                if (int.TryParse(build, out int buildNum) && buildNum >= 22000)
+                if (int.TryParse(build, NumberStyles.Integer, CultureInfo.InvariantCulture, out int buildNum) && buildNum >= 22000)
                 {
                     osName = product.Replace("Windows 10", "Windows 11");
                 }

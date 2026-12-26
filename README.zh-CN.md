@@ -88,7 +88,7 @@
 
 ### 环境要求
 * Windows 10（1809 及以上）或 Windows 11
-* [.NET 8.0 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) 及以上（从源码构建时）
+* [.NET 10.0 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) 及以上（从源码构建时）
 
 ### 构建与运行
 ```powershell

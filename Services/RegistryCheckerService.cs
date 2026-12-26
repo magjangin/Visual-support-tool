@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Runtime.Versioning;
@@ -190,7 +191,7 @@ public partial class RegistryCheckerService
     public static bool IsV14PackageYear(string year)
         => year.Equals("v14", StringComparison.OrdinalIgnoreCase) ||
            year.StartsWith("2015", StringComparison.OrdinalIgnoreCase) ||
-           (int.TryParse(year, out int y) && y >= 2015);
+           (int.TryParse(year, NumberStyles.Integer, CultureInfo.InvariantCulture, out int y) && y >= 2015);
 
     public static bool IsV14DisplayName(string displayName)
     {
@@ -199,7 +200,7 @@ public partial class RegistryCheckerService
 
         foreach (Match m in YearRegex().Matches(displayName))
         {
-            if (int.TryParse(m.Value, out int y) && y >= 2015)
+            if (int.TryParse(m.Value, NumberStyles.None, CultureInfo.InvariantCulture, out int y) && y >= 2015)
                 return true;
         }
 

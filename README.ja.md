@@ -88,7 +88,7 @@
 
 ### 必要環境
 * Windows 10（1809 以降）または Windows 11
-* [.NET 8.0 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) 以降（ソースからビルドする場合）
+* [.NET 10.0 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) 以降（ソースからビルドする場合）
 
 ### ビルドと実行
 ```powershell

@@ -20,3 +20,12 @@ Desktop.ini
 $RECYCLE.BIN/
 .DS_Store
 publish/
+TestResults/
+
+## Secrets / signing keys
+.env
+.env.*
+*.pfx
+*.snk
+*.key
+*.pem

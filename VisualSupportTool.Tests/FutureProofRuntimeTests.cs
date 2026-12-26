@@ -81,4 +81,51 @@ public sealed class FutureProofRuntimeTests
             if (Directory.Exists(tmp)) Directory.Delete(tmp, true);
         }
     }
+
+    [Fact]
+    public void FindCommonRedistPaths_NormalizesTrailingSeparator()
+    {
+        var tmp = Directory.CreateTempSubdirectory("vst-redist-").FullName;
+        try
+        {
+            var vcredist = Path.Combine(tmp, "vcredist");
+            Directory.CreateDirectory(vcredist);
+
+            var finder = new SteamFinderService();
+            var withTrailing = vcredist + Path.DirectorySeparatorChar;
+            var paths = finder.FindCommonRedistPaths(withTrailing);
+
+            Assert.Contains(vcredist, paths, StringComparer.OrdinalIgnoreCase);
+            Assert.DoesNotContain(paths, p => p.EndsWith(Path.DirectorySeparatorChar) || p.EndsWith(Path.AltDirectorySeparatorChar));
+        }
+        finally
+        {
+            if (Directory.Exists(tmp)) Directory.Delete(tmp, true);
+        }
+    }
+
+    [Fact]
+    public void FindCommonRedistRoots_MatchesExactFolderNamesOnly()
+    {
+        var tmp = Directory.CreateTempSubdirectory("vst-roots-").FullName;
+        try
+        {
+            var commonRoot = Path.Combine(tmp, "_CommonRedist");
+            var vcredist = Path.Combine(commonRoot, "vcredist");
+            var decoyVc = Path.Combine(tmp, "backup_vcredist");
+            var decoyCommon = Path.Combine(tmp, "old_CommonRedist");
+            Directory.CreateDirectory(vcredist);
+            Directory.CreateDirectory(decoyVc);
+            Directory.CreateDirectory(decoyCommon);
+
+            var finder = new SteamFinderService();
+            Assert.Contains(commonRoot, finder.FindCommonRedistRoots(vcredist + Path.DirectorySeparatorChar), StringComparer.OrdinalIgnoreCase);
+            Assert.DoesNotContain(tmp, finder.FindCommonRedistRoots(decoyVc), StringComparer.OrdinalIgnoreCase);
+            Assert.DoesNotContain(decoyCommon, finder.FindCommonRedistRoots(decoyCommon), StringComparer.OrdinalIgnoreCase);
+        }
+        finally
+        {
+            if (Directory.Exists(tmp)) Directory.Delete(tmp, true);
+        }
+    }
 }

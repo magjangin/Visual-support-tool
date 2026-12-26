@@ -88,7 +88,7 @@
 
 ### Requirements
 * Windows 10 (1809 or later) or Windows 11
-* [.NET 8.0 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) or later (when building from source)
+* [.NET 10.0 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) or later (when building from source)
 
 ### Build and run
 ```powershell
