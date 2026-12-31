@@ -23,7 +23,7 @@ public partial class MainViewModel
             var steamPath = SteamPath;
             var downloadPath = DownloadPath;
 
-            var (installedList, redistDirs, foundFiles) = await Task.Run(() =>
+            var (installedList, redistDirs, foundFiles, fileVersions) = await Task.Run(() =>
             {
                 var installed = _registryChecker.GetInstalledVcList();
                 var dirs = _steamFinder.FindCommonRedistPaths(steamPath);
@@ -52,8 +52,20 @@ public partial class MainViewModel
                     }
                 }
 
-                return (installed, dirs, files);
+                // UI 스레드 동기 디스크 I/O 방지를 위해 파일 존재 확인과 버전 읽기를 백그라운드에서 완료한다.
+                var versions = new Dictionary<string, string>(files.Count, StringComparer.OrdinalIgnoreCase);
+                foreach (var kvp in files)
+                {
+                    if (!string.IsNullOrEmpty(kvp.Value) && File.Exists(kvp.Value))
+                    {
+                        versions[kvp.Key] = Services.SteamFinderService.TryReadFileVersion(kvp.Value)?.ToString() ?? string.Empty;
+                    }
+                }
+
+                return (installed, dirs, files, versions);
             });
+
+            if (_isClosed) return;
 
             // 1. 레지스트리 설치 상태 반영 (UI 스레드)
             _registryChecker.UpdatePackageInstalledStatus(Packages, installedList);
@@ -64,12 +76,10 @@ public partial class MainViewModel
             // 3. 각 패키지에 매핑 (v14/2015+ 동적 통합 및 DirectX/OpenAL 포함)
             foreach (var pkg in Packages)
             {
-                foundFiles.TryGetValue(pkg.Key, out var matchedFile);
-
-                if (!string.IsNullOrEmpty(matchedFile) && File.Exists(matchedFile))
+                if (foundFiles.TryGetValue(pkg.Key, out var matchedFile) && fileVersions.TryGetValue(pkg.Key, out var matchedVersion))
                 {
                     pkg.LocalFilePath = matchedFile;
-                    pkg.LocalFileVersion = Services.SteamFinderService.TryReadFileVersion(matchedFile)?.ToString() ?? string.Empty;
+                    pkg.LocalFileVersion = matchedVersion;
                     pkg.IsLocalFileFound = true;
                     pkg.DownloadProgress = 100.0;
                     pkg.StatusMessage = "파일 준비됨";
@@ -89,11 +99,11 @@ public partial class MainViewModel
         }
         catch (Exception ex)
         {
-            StatusText = $"스캔 중 오류 발생: {ex.Message}";
+            if (!_isClosed) StatusText = $"스캔 중 오류 발생: {ex.Message}";
         }
         finally
         {
-            IsBusy = false;
+            if (!_isClosed) IsBusy = false;
         }
     }
 

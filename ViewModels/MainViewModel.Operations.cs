@@ -23,11 +23,25 @@ public partial class MainViewModel
 
         try
         {
-            var progress = new Progress<double>(p => package.DownloadProgress = p);
+            var lastPct = -1;
+            var lastTick = 0L;
+            var progress = new Progress<double>(p =>
+            {
+                if (_isClosed) return;
+                var pct = (int)p;
+                var now = Environment.TickCount64;
+                if (p < 100.0 && pct == lastPct && now - lastTick < 50) return;
+                lastPct = pct;
+                lastTick = now;
+                package.DownloadProgress = p;
+            });
             // 개별 다운로드 버튼 클릭 시 구버전 캐시 고착을 막기 위해 최신 빌드를 강제 다시 받음
             var savedPath = await _downloader.DownloadPackageAsync(package, DownloadPath, progress, cts.Token, forceRedownload: true);
+            if (_isClosed) return;
+            var version = await Task.Run(() => Services.SteamFinderService.TryReadFileVersion(savedPath)?.ToString() ?? string.Empty);
+            if (_isClosed) return;
             package.LocalFilePath = savedPath;
-            package.LocalFileVersion = Services.SteamFinderService.TryReadFileVersion(savedPath)?.ToString() ?? string.Empty;
+            package.LocalFileVersion = version;
             package.IsLocalFileFound = true;
             package.StatusMessage = "최신 다운로드 완료";
             StatusText = $"{package.ShortTitle} {package.ArchTag} 최신 다운로드 완료";
@@ -35,17 +49,23 @@ public partial class MainViewModel
         }
         catch (OperationCanceledException) when (cts.IsCancellationRequested)
         {
-            package.StatusMessage = "다운로드 취소됨";
-            StatusText = "다운로드가 취소되었습니다.";
+            if (!_isClosed)
+            {
+                package.StatusMessage = "다운로드 취소됨";
+                StatusText = "다운로드가 취소되었습니다.";
+            }
         }
         catch (Exception ex)
         {
-            package.StatusMessage = $"다운로드 실패: {ErrorText.Of(ex)}";
-            StatusText = $"다운로드 오류: {ErrorText.Of(ex)}";
+            if (!_isClosed)
+            {
+                package.StatusMessage = $"다운로드 실패: {ErrorText.Of(ex)}";
+                StatusText = $"다운로드 오류: {ErrorText.Of(ex)}";
+            }
         }
         finally
         {
-            package.IsProcessing = false;
+            if (!_isClosed) package.IsProcessing = false;
             EndOperation(cts);
         }
     }
@@ -91,17 +111,26 @@ public partial class MainViewModel
                         pkg.StatusMessage = "다운로드 중...";
                     });
 
+                    var lastPct = -1;
+                    var lastTick = 0L;
                     var progress = new Progress<double>(p =>
                     {
-                        if (!_isClosed) pkg.DownloadProgress = p;
+                        if (_isClosed) return;
+                        var pct = (int)p;
+                        var now = Environment.TickCount64;
+                        if (p < 100.0 && pct == lastPct && now - lastTick < 50) return;
+                        lastPct = pct;
+                        lastTick = now;
+                        pkg.DownloadProgress = p;
                     });
                     var saved = await _downloader.DownloadPackageAsync(pkg, downloadPath, progress, cts.Token);
+                    var version = await Task.Run(() => Services.SteamFinderService.TryReadFileVersion(saved)?.ToString() ?? string.Empty);
 
                     Dispatcher.UIThread.Post(() =>
                     {
                         if (_isClosed) return;
                         pkg.LocalFilePath = saved;
-                        pkg.LocalFileVersion = Services.SteamFinderService.TryReadFileVersion(saved)?.ToString() ?? string.Empty;
+                        pkg.LocalFileVersion = version;
                         pkg.IsLocalFileFound = true;
                         pkg.StatusMessage = "다운로드 완료";
                     });
