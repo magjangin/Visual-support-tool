@@ -12,12 +12,21 @@ namespace VisualSupportTool.Views;
 public partial class MainWindow : Window
 {
     private bool _isPickingFile;
+    private bool _isClosed;
 
     public MainWindow()
     {
         InitializeComponent();
         AddHandler(DragDrop.DragOverEvent, OnDragOver);
         AddHandler(DragDrop.DropEvent, OnDrop);
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        _isClosed = true;
+        RemoveHandler(DragDrop.DragOverEvent, OnDragOver);
+        RemoveHandler(DragDrop.DropEvent, OnDrop);
+        base.OnClosed(e);
     }
 
     private static void OnDragOver(object? sender, DragEventArgs e)
@@ -36,7 +45,7 @@ public partial class MainWindow : Window
 
     private async void OnDrop(object? sender, DragEventArgs e)
     {
-        if (DataContext is not MainViewModel vm || vm.IsBusy)
+        if (_isClosed || DataContext is not MainViewModel vm || vm.IsBusy)
         {
             return;
         }
@@ -52,20 +61,20 @@ public partial class MainWindow : Window
                     (p.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ||
                      p.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)));
 
-            if (!string.IsNullOrEmpty(target))
+            if (!string.IsNullOrEmpty(target) && !_isClosed)
             {
                 await vm.AnalyzePeFileAsync(target);
             }
         }
         catch (Exception ex)
         {
-            vm.StatusText = $"드롭 파일 처리 오류: {ex.Message}";
+            if (!_isClosed) vm.StatusText = $"드롭 파일 처리 오류: {ex.Message}";
         }
     }
 
     private async void PickPeFile_Click(object? sender, RoutedEventArgs e)
     {
-        if (_isPickingFile || DataContext is not MainViewModel vm || vm.IsBusy)
+        if (_isClosed || _isPickingFile || DataContext is not MainViewModel vm || vm.IsBusy)
         {
             return;
         }
@@ -92,6 +101,7 @@ public partial class MainWindow : Window
                 ]
             });
 
+            if (_isClosed) return;
             if (files.Count > 0)
             {
                 var localPath = files[0].TryGetLocalPath();
@@ -103,7 +113,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            vm.StatusText = $"파일 선택 오류: {ex.Message}";
+            if (!_isClosed) vm.StatusText = $"파일 선택 오류: {ex.Message}";
         }
         finally
         {

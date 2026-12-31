@@ -109,12 +109,13 @@ public partial class MainViewModel
 
     public async Task AnalyzePeFileAsync(string filePath)
     {
-        if (IsBusy) return;
+        if (IsBusy || _isClosed) return;
         IsBusy = true;
         StatusText = $"PE 의존성 분석 중: {Path.GetFileName(filePath)}...";
         try
         {
             var result = await Task.Run(() => _peScanner.ScanFile(filePath));
+            if (_isClosed) return;
             var fileName = Path.GetFileName(filePath);
             var archText = result.Is64Bit ? "64-bit (x64)" : "32-bit (x86)";
 
@@ -169,11 +170,11 @@ public partial class MainViewModel
         }
         catch (Exception ex)
         {
-            StatusText = $"PE 파일 진단 실패: {ex.Message}";
+            if (!_isClosed) StatusText = $"PE 파일 진단 실패: {ex.Message}";
         }
         finally
         {
-            IsBusy = false;
+            if (!_isClosed) IsBusy = false;
         }
     }
 }
