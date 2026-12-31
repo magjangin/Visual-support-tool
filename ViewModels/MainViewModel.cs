@@ -18,6 +18,7 @@ public partial class MainViewModel : ViewModelBase
     private readonly SystemAdvisorService _systemAdvisor = new();
     private readonly PeDependencyScannerService _peScanner = new();
     private CancellationTokenSource? _operationCts;
+    private volatile bool _isClosed;
     private SystemAdvisorService.SystemInfoResult? _cachedSystemInfo;
 
     [ObservableProperty]
@@ -155,6 +156,12 @@ public partial class MainViewModel : ViewModelBase
         }
     }
 
+    public void Shutdown()
+    {
+        _isClosed = true;
+        CancelOperation();
+    }
+
     private CancellationTokenSource BeginOperation()
     {
         var cts = new CancellationTokenSource();
@@ -170,7 +177,10 @@ public partial class MainViewModel : ViewModelBase
             _operationCts = null;
         }
         cts.Dispose();
-        IsBusy = false;
+        if (!_isClosed)
+        {
+            IsBusy = false;
+        }
     }
 
     private void InitialScan()

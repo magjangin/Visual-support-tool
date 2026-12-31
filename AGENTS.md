@@ -48,3 +48,8 @@ dotnet test "VisualSupportTool.Tests\VisualSupportTool.Tests.csproj" -c Release
 
 - `HttpClient`의 응답 시간 초과도 `OperationCanceledException`(`TaskCanceledException`)으로 온다. 그대로 잡으면 사용자가 누르지도 않은 "취소"로 알리게 된다.
 - 그래서 취소는 `catch (OperationCanceledException) when (토큰.IsCancellationRequested)`로만 잡고, 나머지는 일반 `catch`에서 `ErrorText.Of(ex)`로 알린다(`ViewModels/ErrorText.cs`).
+
+## 성능·수명 (2026-12-31)
+
+- 패키지 목록을 `<ScrollViewer><ItemsControl>`에서 `<ListBox>`(`Grid.Row="3"`)로 바꿔 가상화를 복원했다(스타일은 투명 유지).
+- 설치·복구·제거 후 레지스트리 재조회를 `RefreshInstalledStatusAsync`(`Task.Run`)로 비동기화해 UI 스레드 차단을 제거하고, 창 종료(`Shutdown`) 후 `Dispatcher.UIThread.Post`와 `IsBusy` 갱신이 실행되지 않도록 `_isClosed` 가드를 추가했다.

@@ -22,7 +22,7 @@ public partial class App : Application
             {
                 DataContext = viewModel,
             };
-            mainWindow.Closed += (_, _) => viewModel.CancelOperation();
+            mainWindow.Closed += (_, _) => viewModel.Shutdown();
             desktop.MainWindow = mainWindow;
         }
 

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -84,13 +85,21 @@ public partial class MainViewModel
                 try
                 {
                     cts.Token.ThrowIfCancellationRequested();
-                    Dispatcher.UIThread.Post(() => pkg.StatusMessage = "다운로드 중...");
+                    Dispatcher.UIThread.Post(() =>
+                    {
+                        if (_isClosed) return;
+                        pkg.StatusMessage = "다운로드 중...";
+                    });
 
-                    var progress = new Progress<double>(p => pkg.DownloadProgress = p);
+                    var progress = new Progress<double>(p =>
+                    {
+                        if (!_isClosed) pkg.DownloadProgress = p;
+                    });
                     var saved = await _downloader.DownloadPackageAsync(pkg, downloadPath, progress, cts.Token);
 
                     Dispatcher.UIThread.Post(() =>
                     {
+                        if (_isClosed) return;
                         pkg.LocalFilePath = saved;
                         pkg.LocalFileVersion = Services.SteamFinderService.TryReadFileVersion(saved)?.ToString() ?? string.Empty;
                         pkg.IsLocalFileFound = true;
@@ -100,12 +109,18 @@ public partial class MainViewModel
                 }
                 catch (OperationCanceledException) when (cts.IsCancellationRequested)
                 {
-                    Dispatcher.UIThread.Post(() => pkg.StatusMessage = "취소됨");
+                    Dispatcher.UIThread.Post(() =>
+                    {
+                        if (!_isClosed) pkg.StatusMessage = "취소됨";
+                    });
                     throw;
                 }
                 catch (Exception ex)
                 {
-                    Dispatcher.UIThread.Post(() => pkg.StatusMessage = $"다운로드 실패: {ErrorText.Of(ex)}");
+                    Dispatcher.UIThread.Post(() =>
+                    {
+                        if (!_isClosed) pkg.StatusMessage = $"다운로드 실패: {ErrorText.Of(ex)}";
+                    });
                 }
                 finally
                 {
@@ -113,6 +128,7 @@ public partial class MainViewModel
                     var done = Interlocked.Increment(ref completed);
                     Dispatcher.UIThread.Post(() =>
                     {
+                        if (_isClosed) return;
                         pkg.IsProcessing = false;
                         OverallProgress = (double)done / targets.Count * 100.0;
                         if (Volatile.Read(ref finished) == 0 && done < targets.Count)
@@ -126,12 +142,14 @@ public partial class MainViewModel
             await Task.WhenAll(tasks);
 
             Volatile.Write(ref finished, 1);
+            if (_isClosed) return;
             UpdateCounts();
             StatusText = $"총 {targets.Count}개 중 {succeeded}개 다운로드 완료되었습니다.";
         }
         catch (OperationCanceledException)
         {
             Volatile.Write(ref finished, 1);
+            if (_isClosed) return;
             foreach (var pkg in targets.Where(p => p.IsProcessing))
             {
                 pkg.IsProcessing = false;
@@ -168,7 +186,7 @@ public partial class MainViewModel
             var result = await _installer.InstallAsync(package, cts.Token);
             package.StatusMessage = result.Message;
             StatusText = $"{package.ShortTitle} {package.ArchTag}: {result.Message}";
-            _registryChecker.UpdatePackageInstalledStatus([package]);
+            await RefreshInstalledStatusAsync([package]);
             UpdateCounts();
         }
         catch (Exception ex)
@@ -205,7 +223,7 @@ public partial class MainViewModel
             var result = await _installer.RepairAsync(package, cts.Token);
             package.StatusMessage = result.Message;
             StatusText = $"{package.ShortTitle} {package.ArchTag}: {result.Message}";
-            _registryChecker.UpdatePackageInstalledStatus([package]);
+            await RefreshInstalledStatusAsync([package]);
             UpdateCounts();
         }
         catch (Exception ex)
@@ -295,7 +313,7 @@ public partial class MainViewModel
                 }
             }
 
-            _registryChecker.UpdatePackageInstalledStatus(Packages);
+            await RefreshInstalledStatusAsync(Packages);
             UpdateCounts();
             StatusText = failures == 0
                 ? $"미설치 패키지 {targets.Count}개를 모두 설치했습니다."
@@ -303,7 +321,7 @@ public partial class MainViewModel
         }
         catch (OperationCanceledException)
         {
-            _registryChecker.UpdatePackageInstalledStatus(Packages);
+            await RefreshInstalledStatusAsync(Packages);
             UpdateCounts();
             StatusText = "일괄 설치 작업이 취소되었습니다.";
         }
@@ -328,7 +346,7 @@ public partial class MainViewModel
             var result = await _uninstaller.UninstallAsync(package, cts.Token);
             package.StatusMessage = result.Message;
             StatusText = $"{package.ShortTitle} {package.ArchTag}: {result.Message}";
-            _registryChecker.UpdatePackageInstalledStatus(Packages);
+            await RefreshInstalledStatusAsync(Packages);
             UpdateCounts();
         }
         catch (OperationCanceledException)
@@ -373,7 +391,7 @@ public partial class MainViewModel
             // 2단계: 제거. 취소·UAC 거부면 여기서 멈추고, 지울 정보가 없거나 실패한 경우는 덮어 설치한다.
             package.StatusMessage = "기존 버전 제거 중...";
             var removed = await _uninstaller.UninstallAsync(package, cts.Token);
-            _registryChecker.UpdatePackageInstalledStatus(Packages);
+            await RefreshInstalledStatusAsync(Packages);
             UpdateCounts();
             if (removed.Cancelled)
             {
@@ -388,7 +406,7 @@ public partial class MainViewModel
             package.StatusMessage = $"클린 재설치: {installResult.Message}";
             StatusText = $"{package.ShortTitle} {package.ArchTag}: {installResult.Message}";
 
-            _registryChecker.UpdatePackageInstalledStatus(Packages);
+            await RefreshInstalledStatusAsync(Packages);
             UpdateCounts();
         }
         catch (OperationCanceledException) when (cts.IsCancellationRequested)
@@ -406,6 +424,14 @@ public partial class MainViewModel
             package.IsProcessing = false;
             EndOperation(cts);
         }
+    }
+
+    private async Task RefreshInstalledStatusAsync(IEnumerable<VcPackageInfo> targets)
+    {
+        if (_isClosed) return;
+        var installedList = await Task.Run(() => _registryChecker.GetInstalledVcList());
+        if (_isClosed) return;
+        _registryChecker.UpdatePackageInstalledStatus(targets, installedList);
     }
 
     private static bool IsLocalInstallerOutdated(VcPackageInfo package)
@@ -461,7 +487,7 @@ public partial class MainViewModel
                 }
             }
 
-            _registryChecker.UpdatePackageInstalledStatus(Packages);
+            await RefreshInstalledStatusAsync(Packages);
             UpdateCounts();
             StatusText = failures == 0
                 ? $"선택한 {targets.Count}개 패키지를 제거했습니다."
@@ -469,7 +495,7 @@ public partial class MainViewModel
         }
         catch (OperationCanceledException)
         {
-            _registryChecker.UpdatePackageInstalledStatus(Packages);
+            await RefreshInstalledStatusAsync(Packages);
             UpdateCounts();
             StatusText = "일괄 제거 작업이 취소되었습니다.";
         }
